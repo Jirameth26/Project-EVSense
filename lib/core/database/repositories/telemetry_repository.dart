@@ -122,4 +122,54 @@ class TelemetryRepository {
       lastLon: lastValidGps?.lon,
     );
   }
+
+  /// Checks whether the trip had a continuous GPS signal loss (missing fix or
+  /// timestamp gap) longer than [thresholdSec] seconds.
+  ///
+  /// Used during End-Trip evaluation to auto-assign the `GPS_GAP` quality flag
+  /// without modifying the SQLite schema.
+  Future<bool> hasGpsGapOverSeconds(
+    String tripId, {
+    int thresholdSec = 60,
+  }) async {
+    final db = await _dbHelper.database;
+    final rows = await db.query(
+      'telemetry_points',
+      columns: ['timestamp_utc_ms', 'gps_provider_status'],
+      where: 'trip_id = ?',
+      whereArgs: [tripId],
+      orderBy: 'timestamp_utc_ms ASC',
+    );
+    if (rows.length < 2) return false;
+
+    final thresholdMs = thresholdSec * 1000;
+    int? lastGoodFixMs;
+    int? firstNoFixMs;
+
+    for (final row in rows) {
+      final ts = (row['timestamp_utc_ms'] as num).toInt();
+      final status = row['gps_provider_status'] as String?;
+      final hasFix = status != null && status != 'NO_FIX';
+
+      if (hasFix) {
+        if (lastGoodFixMs != null && (ts - lastGoodFixMs) > thresholdMs) {
+          return true;
+        }
+        if (lastGoodFixMs == null &&
+            firstNoFixMs != null &&
+            (ts - firstNoFixMs) > thresholdMs) {
+          return true;
+        }
+        lastGoodFixMs = ts;
+        firstNoFixMs = null;
+      } else {
+        firstNoFixMs ??= ts;
+        final anchor = lastGoodFixMs ?? firstNoFixMs;
+        if ((ts - anchor) > thresholdMs) {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
 }

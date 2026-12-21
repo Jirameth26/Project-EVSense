@@ -106,21 +106,43 @@ abstract final class AppTheme {
           borderRadius: BorderRadius.circular(12),
           borderSide: const BorderSide(color: AppColors.danger, width: 1.5),
         ),
+        focusedErrorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: const BorderSide(color: AppColors.danger, width: 2.0),
+        ),
         labelStyle: const TextStyle(
           fontFamily: fontFamily,
           color: AppColors.textSecondary,
+          fontWeight: FontWeight.w500,
+        ),
+        hintStyle: const TextStyle(
+          fontFamily: fontFamily,
+          color: Color(0xFF94A3B8), // Slate 400 — muted light gray
+          fontWeight: FontWeight.w400,
+        ),
+        helperStyle: const TextStyle(
+          fontFamily: fontFamily,
+          color: AppColors.textSecondary,
+          fontSize: 12,
+        ),
+        errorStyle: const TextStyle(
+          fontFamily: fontFamily,
+          color: AppColors.danger,
+          fontWeight: FontWeight.w500,
+          fontSize: 12.5,
         ),
       ),
       chipTheme: ChipThemeData(
         backgroundColor: AppColors.surface,
         selectedColor: AppColors.secondarySurface,
         checkmarkColor: AppColors.secondary,
-        side: const BorderSide(color: AppColors.border),
+        side: const BorderSide(color: AppColors.border, width: 1.2),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
         labelStyle: const TextStyle(
           fontFamily: fontFamily,
           fontSize: 14,
-          fontWeight: FontWeight.w500,
+          fontWeight: FontWeight.w600,
           color: AppColors.textPrimary,
         ),
       ),

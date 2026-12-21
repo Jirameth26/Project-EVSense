@@ -1,48 +1,36 @@
-import 'package:flutter_foreground_task/flutter_foreground_task.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:permission_handler/permission_handler.dart';
 import 'package:evsense/core/constants/app_colors.dart';
-import 'package:evsense/core/constants/default_vehicle.dart';
-import 'package:evsense/core/database/database_helper.dart';
+import 'package:evsense/core/constants/breakpoints.dart';
 import 'package:evsense/core/database/database_providers.dart';
 import 'package:evsense/core/database/models/driver.dart';
 import 'package:evsense/core/database/models/trip.dart';
-import 'package:evsense/core/database/models/vehicle.dart';
 import 'package:evsense/core/router/app_router.dart';
+import 'package:evsense/core/utils/dashboard_photo_service.dart';
+import 'package:evsense/core/utils/number_format_utils.dart';
+import 'package:evsense/core/utils/trip_validators.dart';
+import 'package:evsense/core/widgets/dashboard_photo_card.dart';
 import 'package:evsense/core/widgets/responsive_scaffold.dart';
+import 'package:evsense/core/widgets/status_badge.dart';
+import 'package:evsense/features/permissions/application/permission_guard_notifier.dart';
+import 'package:evsense/features/profile/application/profile_notifier.dart';
+import 'package:evsense/features/trip_logger/application/gps_readiness_notifier.dart';
 import 'package:evsense/features/trip_logger/application/trip_recorder_notifier.dart';
 import 'package:evsense/features/trip_logger/application/trip_recorder_state.dart';
 
-class _Phase0BootstrapData {
-  const _Phase0BootstrapData({
-    required this.diagnostics,
-    required this.defaultVehicle,
-    required this.defaultDriver,
-  });
-
-  final DatabaseDiagnostics diagnostics;
-  final Vehicle? defaultVehicle;
-  final Driver? defaultDriver;
-}
-
-final _phase0BootstrapProvider = FutureProvider<_Phase0BootstrapData>((
-  ref,
-) async {
-  final dbHelper = ref.watch(databaseHelperProvider);
-  final vehicleRepo = ref.watch(vehicleRepositoryProvider);
-  final driverRepo = ref.watch(driverRepositoryProvider);
-
-  final diagnostics = await dbHelper.readDiagnostics();
-  final vehicle = await vehicleRepo.getById(DefaultSeedData.defaultVehicleId);
-  final driver = await driverRepo.getById(DefaultSeedData.defaultDriverId);
-
-  return _Phase0BootstrapData(
-    diagnostics: diagnostics,
-    defaultVehicle: vehicle,
-    defaultDriver: driver,
-  );
+/// Fetches the ending odometer of the latest completed trip for [vehicleId]
+/// so drivers can sanity-check their starting odometer input.
+final latestOdometerProvider =
+    FutureProvider.autoDispose.family<double?, String>((ref, vehicleId) async {
+  try {
+    return await ref
+        .watch(tripRepositoryProvider)
+        .getLatestCompletedOdometerKm(vehicleId: vehicleId);
+  } catch (_) {
+    return null;
+  }
 });
 
 class HomePreTripScreen extends ConsumerStatefulWidget {
@@ -52,70 +40,137 @@ class HomePreTripScreen extends ConsumerStatefulWidget {
   ConsumerState<HomePreTripScreen> createState() => _HomePreTripScreenState();
 }
 
-class _HomePreTripScreenState extends ConsumerState<HomePreTripScreen> {
-  final _socController = TextEditingController(text: '80');
-  final _odoController = TextEditingController(text: '1000');
-  String? _permissionNotice;
+class _HomePreTripScreenState extends ConsumerState<HomePreTripScreen>
+    with WidgetsBindingObserver {
+  final _formKey = GlobalKey<FormState>();
+  final _socController = TextEditingController();
+  final _odoController = TextEditingController();
+
+  String? _startPhotoPath;
+  bool _isCapturingPhoto = false;
+  bool _hasAttemptedSubmit = false;
 
   @override
   void initState() {
     super.initState();
-    Future.microtask(
-      () => ref.read(tripRecorderProvider.notifier).checkActiveOrCrashedTrip(),
-    );
+    WidgetsBinding.instance.addObserver(this);
+    _socController.addListener(_onFormFieldChanged);
+    _odoController.addListener(_onFormFieldChanged);
+    Future.microtask(_bootstrap);
+  }
+
+  void _onFormFieldChanged() {
+    if (!mounted || !_hasAttemptedSubmit) return;
+    _formKey.currentState?.validate();
+  }
+
+  Future<void> _bootstrap() async {
+    await ref.read(tripRecorderProvider.notifier).checkActiveOrCrashedTrip();
+    await ref.read(profileProvider.notifier).load();
+    await ref.read(permissionGuardProvider.notifier).refreshStatus();
+    if (!mounted) return;
+    if (!ref.read(tripRecorderProvider).isRecording) {
+      await ref.read(gpsReadinessProvider.notifier).startMonitoring();
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      ref.read(permissionGuardProvider.notifier).refreshStatus();
+      if (!ref.read(tripRecorderProvider).isRecording) {
+        ref.read(gpsReadinessProvider.notifier).startMonitoring();
+      }
+    }
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _socController.removeListener(_onFormFieldChanged);
+    _odoController.removeListener(_onFormFieldChanged);
     _socController.dispose();
     _odoController.dispose();
     super.dispose();
   }
 
-  /// 2-step Location permission request (Android 11+ safe) + Notification.
-  Future<void> _requestTelemetryPermissions() async {
-    final fineStatus = await Permission.locationWhenInUse.request();
-    if (!fineStatus.isGranted) {
+  Future<void> _captureStartPhoto() async {
+    setState(() => _isCapturingPhoto = true);
+    try {
+      final photoService = ref.read(dashboardPhotoServiceProvider);
+      final previousPath = _startPhotoPath;
+      final path = await photoService.captureAndCompress(prefix: 'dash_start');
       if (!mounted) return;
-      setState(() {
-        _permissionNotice = 'ยังไม่ได้รับสิทธิ์ตำแหน่ง (While Using App)';
-      });
+      if (path != null) {
+        if (previousPath != null && previousPath != path) {
+          await photoService.deletePhoto(previousPath);
+        }
+        setState(() => _startPhotoPath = path);
+      }
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('ไม่สามารถถ่ายรูปหน้าปัดได้: $error')),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _isCapturingPhoto = false);
+      }
+    }
+  }
+
+  Future<void> _removeStartPhoto() async {
+    final path = _startPhotoPath;
+    setState(() => _startPhotoPath = null);
+    await ref.read(dashboardPhotoServiceProvider).deletePhoto(path);
+  }
+
+  Future<void> _startTrip() async {
+    FocusScope.of(context).unfocus();
+    if (!_hasAttemptedSubmit) {
+      setState(() => _hasAttemptedSubmit = true);
+    }
+    if (!(_formKey.currentState?.validate() ?? false)) {
       return;
     }
 
-    final bgStatus = await Permission.locationAlways.request();
-    final notifStatus =
-        await FlutterForegroundTask.requestNotificationPermission();
+    final soc = TripValidators.parseNumber(_socController.text)!;
+    final odo = TripValidators.parseNumber(_odoController.text)!;
+    final profile = ref.read(profileProvider);
 
-    if (!mounted) return;
-    setState(() {
-      _permissionNotice =
-          'Fine: ผ่าน • Background: ${bgStatus.isGranted ? 'ผ่าน' : 'ยังไม่อนุญาต'} • '
-          'Notification: ${notifStatus == NotificationPermission.granted ? 'ผ่าน' : 'ยังไม่อนุญาต'}';
-    });
-  }
-
-  Future<void> _startTestTrip() async {
-    final soc = double.tryParse(_socController.text.trim()) ?? 80.0;
-    final odo = double.tryParse(_odoController.text.trim()) ?? 1000.0;
+    await ref.read(gpsReadinessProvider.notifier).stopMonitoring();
 
     final started = await ref.read(tripRecorderProvider.notifier).startTrip(
           startSoc: soc,
           startOdoKm: odo,
+          driverId: profile.selectedDriverId,
+          vehicleId: profile.selectedVehicleId,
+          startPhotoPath: _startPhotoPath,
         );
+
     if (!mounted) return;
     if (started) {
-      ref.invalidate(_phase0BootstrapProvider);
+      _socController.clear();
+      _odoController.clear();
+      setState(() {
+        _startPhotoPath = null;
+        _hasAttemptedSubmit = false;
+      });
       context.push(AppRoutes.recording);
+    } else {
+      await ref.read(gpsReadinessProvider.notifier).startMonitoring();
     }
   }
 
   Future<void> _resumeRecoveredTrip() async {
+    await ref.read(gpsReadinessProvider.notifier).stopMonitoring();
     final resumed =
         await ref.read(tripRecorderProvider.notifier).resumeRecoveredTrip();
     if (!mounted) return;
     if (resumed) {
       context.push(AppRoutes.recording);
+    } else {
+      await ref.read(gpsReadinessProvider.notifier).startMonitoring();
     }
   }
 
@@ -130,17 +185,108 @@ class _HomePreTripScreenState extends ConsumerState<HomePreTripScreen> {
   Future<void> _abortRecoveredTrip() async {
     await ref.read(tripRecorderProvider.notifier).abortActiveOrRecoveredTrip();
     if (!mounted) return;
-    ref.invalidate(_phase0BootstrapProvider);
+    await ref.read(gpsReadinessProvider.notifier).startMonitoring();
+  }
+
+  Future<void> _showRenameDriverDialog(Driver driver) async {
+    final newName = await showDialog<String>(
+      context: context,
+      builder: (_) => _RenameDriverDialog(driver: driver),
+    );
+    if (newName == null) return;
+    await ref.read(profileProvider.notifier).renameDriver(
+          driverId: driver.driverId,
+          newDisplayName: newName,
+        );
+  }
+
+  Future<void> _showDriverSelectorSheet() async {
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: AppColors.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (_) => _DriverSelectorSheet(
+        onRenameDriver: _showRenameDriverDialog,
+      ),
+    );
+  }
+
+  Future<void> _showVehicleSelectorSheet() async {
+    final profile = ref.read(profileProvider);
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: AppColors.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (sheetContext) {
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  'เลือกรุ่นรถ EV (Vehicle)',
+                  style: Theme.of(sheetContext).textTheme.titleLarge,
+                ),
+                const SizedBox(height: 12),
+                for (final vehicle in profile.vehicles)
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: Icon(
+                      vehicle.vehicleId == profile.selectedVehicleId
+                          ? Icons.radio_button_checked_rounded
+                          : Icons.radio_button_off_rounded,
+                      color: vehicle.vehicleId == profile.selectedVehicleId
+                          ? AppColors.primary
+                          : AppColors.textSecondary,
+                    ),
+                    title: Text(
+                      vehicle.displayLabel,
+                      style: const TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                    subtitle: Text(
+                      '${vehicle.batteryKwh} kWh (${vehicle.batteryType ?? '-'}) • '
+                      '${vehicle.ratedRangeKm?.toStringAsFixed(0) ?? '-'} กม. (${vehicle.rangeStandard ?? '-'})',
+                    ),
+                    onTap: () async {
+                      await ref
+                          .read(profileProvider.notifier)
+                          .selectVehicle(vehicle.vehicleId);
+                      if (sheetContext.mounted) Navigator.pop(sheetContext);
+                    },
+                  ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    final bootstrapAsync = ref.watch(_phase0BootstrapProvider);
     final recorderState = ref.watch(tripRecorderProvider);
+    final permissionState = ref.watch(permissionGuardProvider);
+    final profileState = ref.watch(profileProvider);
+    final gpsState = ref.watch(gpsReadinessProvider);
+    final latestOdoAsync = ref.watch(
+      latestOdometerProvider(profileState.selectedVehicleId),
+    );
+    final latestOdo = latestOdoAsync.valueOrNull;
+
+    final isBusy = recorderState.phase == TripRecorderPhase.starting ||
+        recorderState.phase == TripRecorderPhase.stopping ||
+        recorderState.isRecording;
 
     return ResponsiveScaffold(
       appBar: AppBar(
-        title: const Text('EVSense Logger v1'),
+        title: const Text('EVSense Logger'),
         actions: [
           IconButton(
             tooltip: 'ประวัติทริป',
@@ -148,9 +294,16 @@ class _HomePreTripScreenState extends ConsumerState<HomePreTripScreen> {
             icon: const Icon(Icons.history_rounded),
           ),
           IconButton(
-            tooltip: 'ตรวจสิทธิ์ระบบ',
+            tooltip: 'ตรวจสิทธิ์ระบบและแบตเตอรี่',
             onPressed: () => context.push(AppRoutes.permissions),
-            icon: const Icon(Icons.shield_outlined),
+            icon: Icon(
+              permissionState.allRequiredReady
+                  ? Icons.verified_user_outlined
+                  : Icons.shield_outlined,
+              color: permissionState.allRequiredReady
+                  ? AppColors.primary
+                  : AppColors.warning,
+            ),
           ),
         ],
       ),
@@ -185,78 +338,417 @@ class _HomePreTripScreenState extends ConsumerState<HomePreTripScreen> {
             ),
             const SizedBox(height: 12),
           ],
-          _Phase1TestHarnessCard(
-            socController: _socController,
-            odoController: _odoController,
-            permissionNotice: _permissionNotice,
-            isBusy: recorderState.phase == TripRecorderPhase.starting ||
-                recorderState.phase == TripRecorderPhase.stopping ||
-                recorderState.isRecording,
-            onRequestPermissions: _requestTelemetryPermissions,
-            onStartRecording: _startTestTrip,
+          if (!permissionState.allRequiredReady) ...[
+            _PermissionAlertCard(
+              completedCount: permissionState.completedRequiredCount,
+              onOpenPermissions: () => context.push(AppRoutes.permissions),
+            ),
+            const SizedBox(height: 12),
+          ],
+          _ProfileSelectorRow(
+            driverLabel: 'ผู้ขับ: ${profileState.driverChipLabel}',
+            vehicleLabel: 'รถ: ${profileState.selectedVehicle.displayLabel}',
+            onTapDriver: _showDriverSelectorSheet,
+            onTapVehicle: _showVehicleSelectorSheet,
           ),
           const SizedBox(height: 12),
-          bootstrapAsync.when(
-            loading: () => const Card(
-              child: Padding(
-                padding: EdgeInsets.all(24),
-                child: Center(child: CircularProgressIndicator()),
-              ),
-            ),
-            error: (error, _) => Card(
-              child: Padding(
-                padding: const EdgeInsets.all(16),
+          _GpsReadinessCard(
+            gpsState: gpsState,
+            isRecording: recorderState.isRecording,
+            onRefresh: () =>
+                ref.read(gpsReadinessProvider.notifier).startMonitoring(),
+            onOpenPermissions: () => context.push(AppRoutes.permissions),
+          ),
+          const SizedBox(height: 12),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Form(
+                key: _formKey,
+                autovalidateMode: _hasAttemptedSubmit
+                    ? AutovalidateMode.onUserInteraction
+                    : AutovalidateMode.disabled,
                 child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    const Text(
-                      'ไม่สามารถเปิดฐานข้อมูล evsense.db ได้',
-                      style: TextStyle(
-                        color: AppColors.danger,
-                        fontWeight: FontWeight.w600,
+                    Text(
+                      'ข้อมูลหน้าปัดก่อนออกเดินทาง',
+                      style: Theme.of(context).textTheme.titleLarge,
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'กรอก % แบตและเลขไมล์จากหน้าจอรถ',
+                      style: Theme.of(context).textTheme.bodyMedium,
+                    ),
+                    const SizedBox(height: 14),
+                    LayoutBuilder(
+                      builder: (context, constraints) {
+                        final isCompact =
+                            AppBreakpoints.isCompact(constraints.maxWidth);
+                        final socField = TextFormField(
+                          key: const ValueKey('pre_trip_soc_field'),
+                          controller: _socController,
+                          enabled: !isBusy,
+                          keyboardType: const TextInputType.numberWithOptions(
+                            decimal: true,
+                          ),
+                          textInputAction: TextInputAction.next,
+                          inputFormatters: [
+                            FilteringTextInputFormatter.allow(
+                              RegExp(r'[0-9.,]'),
+                            ),
+                          ],
+                          style: const TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w600,
+                            fontFeatures: [FontFeature.tabularFigures()],
+                          ),
+                          decoration: const InputDecoration(
+                            labelText: '% แบตเริ่มต้น',
+                            hintText: 'เช่น 100',
+                            suffixText: '%',
+                          ),
+                          validator: (value) => TripValidators.validateSoc(
+                            value,
+                            fieldLabel: '% แบตเริ่มต้น',
+                          ),
+                        );
+
+                        final odoField = Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            TextFormField(
+                              key: const ValueKey('pre_trip_odo_field'),
+                              controller: _odoController,
+                              enabled: !isBusy,
+                              keyboardType:
+                                  const TextInputType.numberWithOptions(
+                                decimal: true,
+                              ),
+                              textInputAction: TextInputAction.done,
+                              inputFormatters: [
+                                FilteringTextInputFormatter.allow(
+                                  RegExp(r'[0-9.,]'),
+                                ),
+                              ],
+                              style: const TextStyle(
+                                fontSize: 18,
+                                fontWeight: FontWeight.w600,
+                                fontFeatures: [FontFeature.tabularFigures()],
+                              ),
+                              decoration: InputDecoration(
+                                labelText: 'เลขไมล์เริ่มต้น',
+                                hintText: latestOdo != null
+                                    ? 'เช่น ${NumberFormatUtils.formatPlain(latestOdo)}'
+                                    : 'เช่น 10000',
+                                suffixText: 'กม.',
+                              ),
+                              validator: TripValidators.validateStartOdometer,
+                            ),
+                            if (latestOdo != null) ...[
+                              const SizedBox(height: 5),
+                              Text(
+                                'เลขไมล์ทริปล่าสุด: ${NumberFormatUtils.formatOdo(latestOdo)}',
+                                key: const ValueKey('latest_odo_hint_text'),
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  color: AppColors.textSecondary,
+                                  fontFeatures: [FontFeature.tabularFigures()],
+                                ),
+                              ),
+                            ],
+                          ],
+                        );
+
+                        if (isCompact) {
+                          return Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              socField,
+                              const SizedBox(height: 12),
+                              odoField,
+                            ],
+                          );
+                        }
+                        return Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(child: socField),
+                            const SizedBox(width: 12),
+                            Expanded(child: odoField),
+                          ],
+                        );
+                      },
+                    ),
+                    const SizedBox(height: 14),
+                    DashboardPhotoCard(
+                      title: 'รูปถ่ายหน้าปัดก่อนเริ่มทริป (Optional)',
+                      photoPath: _startPhotoPath,
+                      isCapturing: _isCapturingPhoto,
+                      onCapture: _captureStartPhoto,
+                      onRemove: _removeStartPhoto,
+                    ),
+                    const SizedBox(height: 16),
+                    FilledButton.icon(
+                      key: const ValueKey('start_trip_button'),
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size(0, 56),
+                      ),
+                      onPressed: isBusy ? null : _startTrip,
+                      icon: recorderState.phase == TripRecorderPhase.starting
+                          ? const SizedBox(
+                              width: 20,
+                              height: 20,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2.4,
+                                color: Colors.white,
+                              ),
+                            )
+                          : const Icon(Icons.play_arrow_rounded, size: 26),
+                      label: Text(
+                        recorderState.phase == TripRecorderPhase.starting
+                            ? 'กำลังเปิดระบบบันทึก...'
+                            : 'เริ่มบันทึกทริป',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                       ),
                     ),
-                    const SizedBox(height: 8),
-                    Text('$error'),
                   ],
                 ),
               ),
             ),
-            data: (data) => Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                _DiagnosticsCard(diagnostics: data.diagnostics),
-                const SizedBox(height: 12),
-                _SeedCard(
-                  vehicle: data.defaultVehicle,
-                  driver: data.defaultDriver,
-                ),
-              ],
-            ),
           ),
-          const SizedBox(height: 16),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
+        ],
+      ),
+    );
+  }
+}
+
+class _ProfileSelectorRow extends StatelessWidget {
+  const _ProfileSelectorRow({
+    required this.driverLabel,
+    required this.vehicleLabel,
+    required this.onTapDriver,
+    required this.onTapVehicle,
+  });
+
+  final String driverLabel;
+  final String vehicleLabel;
+  final VoidCallback onTapDriver;
+  final VoidCallback onTapVehicle;
+
+  @override
+  Widget build(BuildContext context) {
+    return Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: [
+        ActionChip(
+          key: const ValueKey('driver_selector_chip'),
+          avatar: const Icon(
+            Icons.person_outline_rounded,
+            size: 18,
+            color: AppColors.secondary,
+          ),
+          label: Row(
+            mainAxisSize: MainAxisSize.min,
             children: [
-              OutlinedButton.icon(
-                onPressed: () => context.push(AppRoutes.permissions),
-                icon: const Icon(Icons.verified_user_outlined),
-                label: const Text('หน้าตรวจสิทธิ์'),
-              ),
-              OutlinedButton.icon(
-                onPressed: () => context.push(AppRoutes.recording),
-                icon: const Icon(Icons.sensors_rounded),
-                label: const Text('หน้า HUD'),
-              ),
-              OutlinedButton.icon(
-                onPressed: () => context.push(AppRoutes.history),
-                icon: const Icon(Icons.folder_zip_outlined),
-                label: const Text('ประวัติทริป (Phase 3)'),
+              Flexible(child: Text(driverLabel)),
+              const SizedBox(width: 4),
+              const Icon(
+                Icons.edit_outlined,
+                size: 15,
+                color: AppColors.secondary,
               ),
             ],
           ),
-        ],
+          onPressed: onTapDriver,
+        ),
+        ActionChip(
+          key: const ValueKey('vehicle_selector_chip'),
+          avatar: const Icon(
+            Icons.electric_car_outlined,
+            size: 18,
+            color: AppColors.primary,
+          ),
+          label: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Flexible(child: Text(vehicleLabel)),
+              const SizedBox(width: 2),
+              const Icon(
+                Icons.keyboard_arrow_down_rounded,
+                size: 17,
+                color: AppColors.textSecondary,
+              ),
+            ],
+          ),
+          onPressed: onTapVehicle,
+        ),
+      ],
+    );
+  }
+}
+
+class _PermissionAlertCard extends StatelessWidget {
+  const _PermissionAlertCard({
+    required this.completedCount,
+    required this.onOpenPermissions,
+  });
+
+  final int completedCount;
+  final VoidCallback onOpenPermissions;
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      color: AppColors.warningSurface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: const BorderSide(color: AppColors.warning),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 12,
+          runSpacing: 8,
+          children: [
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(
+                  Icons.shield_outlined,
+                  color: AppColors.warning,
+                ),
+                const SizedBox(width: 8),
+                Flexible(
+                  child: Text(
+                    'ตั้งค่าสิทธิ์ระบบแล้ว $completedCount/4 ข้อ',
+                    style: const TextStyle(
+                      color: AppColors.textPrimary,
+                      fontWeight: FontWeight.w700,
+                      fontFeatures: [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            OutlinedButton.icon(
+              onPressed: onOpenPermissions,
+              style: OutlinedButton.styleFrom(
+                minimumSize: const Size(0, 42),
+                foregroundColor: AppColors.warning,
+                side: const BorderSide(color: AppColors.warning),
+              ),
+              icon: const Icon(Icons.tune_rounded, size: 18),
+              label: const Text('ตรวจสิทธิ์และแบตเตอรี่'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _GpsReadinessCard extends StatelessWidget {
+  const _GpsReadinessCard({
+    required this.gpsState,
+    required this.isRecording,
+    required this.onRefresh,
+    required this.onOpenPermissions,
+  });
+
+  final GpsReadinessState gpsState;
+  final bool isRecording;
+  final VoidCallback onRefresh;
+  final VoidCallback onOpenPermissions;
+
+  @override
+  Widget build(BuildContext context) {
+    if (isRecording) {
+      return const SizedBox.shrink();
+    }
+
+    final (
+      StatusTone tone,
+      IconData icon,
+      String title,
+      String detail,
+    ) = switch (gpsState.status) {
+      GpsReadinessStatus.ready => (
+          StatusTone.success,
+          Icons.gps_fixed_rounded,
+          'GPS พร้อมบันทึก (${gpsState.accuracyM?.toStringAsFixed(1) ?? '-'} ม.)',
+          'ความแม่นยำไม่เกิน 20 เมตร พร้อมเริ่มออกเดินทาง',
+        ),
+      GpsReadinessStatus.lowAccuracy => (
+          StatusTone.warning,
+          Icons.gps_not_fixed_rounded,
+          'GPS ความแม่นยำต่ำ (${gpsState.accuracyM?.toStringAsFixed(1) ?? '-'} ม.)',
+          'แนะนำให้นำรถออกพื้นที่โล่งนอกอาคารเพื่อให้สัญญาณนิ่งขึ้น',
+        ),
+      GpsReadinessStatus.permissionRequired => (
+          StatusTone.danger,
+          Icons.location_off_rounded,
+          'ยังไม่ได้รับสิทธิ์ตำแหน่ง (Location)',
+          'แตะปุ่ม "ตรวจสิทธิ์" เพื่ออนุญาตตำแหน่งก่อนเริ่มบันทึกทริป',
+        ),
+      GpsReadinessStatus.serviceDisabled => (
+          StatusTone.danger,
+          Icons.location_disabled_rounded,
+          'บริการตำแหน่ง (GPS) ปิดอยู่',
+          'กรุณาเปิด Location / GPS บนเครื่องก่อนเริ่มบันทึกทริป',
+        ),
+      GpsReadinessStatus.checking => (
+          StatusTone.info,
+          Icons.my_location_rounded,
+          'กำลังค้นหาสัญญาณ GPS...',
+          'รอรับพิกัดจากดาวเทียมสักครู่',
+        ),
+      GpsReadinessStatus.noFix => (
+          StatusTone.danger,
+          Icons.gps_off_rounded,
+          'ยังไม่จับสัญญาณ GPS (NO_FIX)',
+          'ลองขยับรถออกนอกหลังคาหรือกดรีเฟรชเพื่อจับสัญญาณใหม่',
+        ),
+    };
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  StatusBadge(label: title, tone: tone, icon: icon),
+                  const SizedBox(height: 6),
+                  Text(
+                    detail,
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                          fontSize: 13,
+                        ),
+                  ),
+                ],
+              ),
+            ),
+            if (gpsState.status == GpsReadinessStatus.permissionRequired)
+              TextButton(
+                onPressed: onOpenPermissions,
+                child: const Text('ตรวจสิทธิ์'),
+              )
+            else
+              IconButton(
+                tooltip: 'รีเฟรชสัญญาณ GPS',
+                onPressed: onRefresh,
+                icon: const Icon(Icons.refresh_rounded),
+              ),
+          ],
+        ),
       ),
     );
   }
@@ -288,7 +780,7 @@ class _CrashRecoveryCard extends StatelessWidget {
       color: AppColors.warningSurface,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(14),
-        side: const BorderSide(color: AppColors.warning),
+        side: const BorderSide(color: AppColors.warning, width: 1.5),
       ),
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -313,10 +805,13 @@ class _CrashRecoveryCard extends StatelessWidget {
             ),
             const SizedBox(height: 8),
             Text(
-              'รหัสทริป #$shortId • เริ่มที่ ${trip.startSoc.toStringAsFixed(1)}% / '
-              '${trip.startOdoKm.toStringAsFixed(1)} กม. • เก็บแล้ว $savedPoints จุด '
+              'รหัสทริป #$shortId • เริ่มที่ ${NumberFormatUtils.formatSoc(trip.startSoc)} / '
+              '${NumberFormatUtils.formatOdo(trip.startOdoKm)} • เก็บแล้ว $savedPoints จุด '
               '(${gpsDistanceKm.toStringAsFixed(2)} กม.)',
-              style: Theme.of(context).textTheme.bodyMedium,
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    color: AppColors.textPrimary,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
             ),
             const SizedBox(height: 12),
             Wrap(
@@ -373,7 +868,7 @@ class _ActiveRecordingBanner extends StatelessWidget {
       color: AppColors.primarySurface,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(14),
-        side: const BorderSide(color: AppColors.primary),
+        side: const BorderSide(color: AppColors.primary, width: 1.5),
       ),
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -395,7 +890,10 @@ class _ActiveRecordingBanner extends StatelessWidget {
                 ),
                 Text(
                   '$timeStr • ${gpsDistanceKm.toStringAsFixed(2)} กม. • $pointCount จุด',
-                  style: Theme.of(context).textTheme.bodyMedium,
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        color: AppColors.textPrimary,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
                 ),
               ],
             ),
@@ -437,7 +935,10 @@ class _ErrorBanner extends StatelessWidget {
             Expanded(
               child: Text(
                 message,
-                style: const TextStyle(color: AppColors.danger),
+                style: const TextStyle(
+                  color: AppColors.danger,
+                  fontWeight: FontWeight.w500,
+                ),
               ),
             ),
             IconButton(
@@ -451,269 +952,213 @@ class _ErrorBanner extends StatelessWidget {
   }
 }
 
-class _Phase1TestHarnessCard extends StatelessWidget {
-  const _Phase1TestHarnessCard({
-    required this.socController,
-    required this.odoController,
-    required this.permissionNotice,
-    required this.isBusy,
-    required this.onRequestPermissions,
-    required this.onStartRecording,
-  });
+class _RenameDriverDialog extends StatefulWidget {
+  const _RenameDriverDialog({required this.driver});
 
-  final TextEditingController socController;
-  final TextEditingController odoController;
-  final String? permissionNotice;
-  final bool isBusy;
-  final VoidCallback onRequestPermissions;
-  final VoidCallback onStartRecording;
+  final Driver driver;
+
+  @override
+  State<_RenameDriverDialog> createState() => _RenameDriverDialogState();
+}
+
+class _RenameDriverDialogState extends State<_RenameDriverDialog> {
+  late final TextEditingController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = TextEditingController(
+      text: widget.driver.hasCustomNickname ? widget.driver.uiLabel : '',
+    );
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
+    return AlertDialog(
+      title: Text('ตั้งชื่อเล่นผู้ขับ (${widget.driver.driverId})'),
+      content: TextField(
+        key: const ValueKey('rename_driver_field'),
+        controller: _controller,
+        autofocus: true,
+        textInputAction: TextInputAction.done,
+        decoration: const InputDecoration(
+          labelText: 'ชื่อเล่นที่แสดงบนหน้าจอ',
+          hintText: 'เช่น พ่อ, แม่, จุ้ย',
+        ),
+        onSubmitted: (value) => Navigator.of(context).pop(value),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('ยกเลิก'),
+        ),
+        FilledButton(
+          key: const ValueKey('save_driver_nickname_button'),
+          onPressed: () => Navigator.of(context).pop(_controller.text),
+          child: const Text('บันทึกชื่อเล่น'),
+        ),
+      ],
+    );
+  }
+}
+
+class _DriverSelectorSheet extends ConsumerStatefulWidget {
+  const _DriverSelectorSheet({required this.onRenameDriver});
+
+  final Future<void> Function(Driver driver) onRenameDriver;
+
+  @override
+  ConsumerState<_DriverSelectorSheet> createState() =>
+      _DriverSelectorSheetState();
+}
+
+class _DriverSelectorSheetState extends ConsumerState<_DriverSelectorSheet> {
+  late final TextEditingController _idController;
+  final TextEditingController _nameController = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    final initialProfile = ref.read(profileProvider);
+    _idController =
+        TextEditingController(text: initialProfile.nextSuggestedDriverId);
+  }
+
+  @override
+  void dispose() {
+    _idController.dispose();
+    _nameController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final profile = ref.watch(profileProvider);
+    final drivers = profile.drivers.isNotEmpty
+        ? profile.drivers
+        : [
+            Driver(
+              driverId: profile.selectedDriverId,
+              displayName: profile.selectedDriverId,
+              createdAtUtc: '',
+            ),
+          ];
+
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        16,
+        16,
+        16,
+        MediaQuery.of(context).viewInsets.bottom + 20,
+      ),
+      child: SingleChildScrollView(
         child: Column(
+          mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Wrap(
-              spacing: 8,
-              runSpacing: 6,
-              crossAxisAlignment: WrapCrossAlignment.center,
+            Text(
+              'จัดการผู้ขับขี่',
+              style: Theme.of(context).textTheme.titleLarge,
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'แตะชื่อเพื่อสลับผู้ขับ หรือแตะไอคอนดินสอเพื่อตั้งชื่อเล่น (รหัส D01, D02 จะถูกเก็บไว้ในฐานข้อมูลเหมือนเดิม)',
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    fontSize: 13,
+                  ),
+            ),
+            const SizedBox(height: 12),
+            for (final driver in drivers)
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: Icon(
+                  driver.driverId == profile.selectedDriverId
+                      ? Icons.radio_button_checked_rounded
+                      : Icons.radio_button_off_rounded,
+                  color: driver.driverId == profile.selectedDriverId
+                      ? AppColors.primary
+                      : AppColors.textSecondary,
+                ),
+                title: Text(
+                  driver.uiLabel,
+                  style: const TextStyle(fontWeight: FontWeight.w600),
+                ),
+                subtitle: Text(
+                  driver.hasCustomNickname
+                      ? 'รหัส ${driver.driverId}'
+                      : 'รหัส ${driver.driverId} • แตะดินสอเพื่อตั้งชื่อเล่น',
+                  style: const TextStyle(fontSize: 12.5),
+                ),
+                trailing: IconButton(
+                  key: ValueKey('edit_driver_${driver.driverId}'),
+                  tooltip: 'แก้ไขชื่อเล่น ${driver.driverId}',
+                  onPressed: () => widget.onRenameDriver(driver),
+                  icon: const Icon(
+                    Icons.edit_outlined,
+                    color: AppColors.secondary,
+                  ),
+                ),
+                onTap: () async {
+                  await ref
+                      .read(profileProvider.notifier)
+                      .selectDriver(driver.driverId);
+                  if (context.mounted) Navigator.pop(context);
+                },
+              ),
+            const Divider(height: 24),
+            Text(
+              'เพิ่มผู้ขับขี่ใหม่',
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+            const SizedBox(height: 10),
+            Row(
               children: [
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 4,
-                  ),
-                  decoration: BoxDecoration(
-                    color: AppColors.primarySurface,
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: const Text(
-                    'Phase 1 Engine',
-                    style: TextStyle(
-                      color: AppColors.primary,
-                      fontWeight: FontWeight.w600,
-                      fontSize: 13,
+                SizedBox(
+                  width: 96,
+                  child: TextField(
+                    controller: _idController,
+                    textCapitalization: TextCapitalization.characters,
+                    decoration: const InputDecoration(
+                      labelText: 'รหัส',
+                      hintText: 'D02',
                     ),
                   ),
                 ),
-                const Text(
-                  'Foreground Service • 1 Hz GPS + Accel • 5s Batch SQLite',
-                  style: TextStyle(
-                    color: AppColors.textSecondary,
-                    fontSize: 13,
+                const SizedBox(width: 10),
+                Expanded(
+                  child: TextField(
+                    controller: _nameController,
+                    decoration: const InputDecoration(
+                      labelText: 'ชื่อเล่น',
+                      hintText: 'เช่น พ่อ, แม่',
+                    ),
                   ),
                 ),
               ],
             ),
             const SizedBox(height: 12),
-            Text(
-              'ทดสอบระบบบันทึกทริปพื้นหลัง',
-              style: Theme.of(context).textTheme.titleLarge,
-            ),
-            const SizedBox(height: 12),
-            LayoutBuilder(
-              builder: (context, constraints) {
-                final isCompact = constraints.maxWidth < 360;
-                final socField = TextField(
-                  controller: socController,
-                  keyboardType:
-                      const TextInputType.numberWithOptions(decimal: true),
-                  decoration: const InputDecoration(
-                    labelText: '% แบตเริ่มต้น (SoC)',
-                    suffixText: '%',
-                  ),
-                );
-                final odoField = TextField(
-                  controller: odoController,
-                  keyboardType:
-                      const TextInputType.numberWithOptions(decimal: true),
-                  decoration: const InputDecoration(
-                    labelText: 'เลขไมล์เริ่มต้น',
-                    suffixText: 'กม.',
-                  ),
-                );
-
-                if (isCompact) {
-                  return Column(
-                    children: [
-                      socField,
-                      const SizedBox(height: 10),
-                      odoField,
-                    ],
-                  );
-                }
-                return Row(
-                  children: [
-                    Expanded(child: socField),
-                    const SizedBox(width: 12),
-                    Expanded(child: odoField),
-                  ],
-                );
-              },
-            ),
-            if (permissionNotice != null) ...[
-              const SizedBox(height: 10),
-              Text(
-                permissionNotice!,
-                style: const TextStyle(
-                  color: AppColors.secondary,
-                  fontSize: 13,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-            ],
-            const SizedBox(height: 12),
-            OutlinedButton.icon(
-              onPressed: onRequestPermissions,
-              icon: const Icon(Icons.my_location_rounded),
-              label: const Text('ขอสิทธิ์ Location (2 ขั้น) + Notification'),
-            ),
-            const SizedBox(height: 8),
             FilledButton.icon(
-              onPressed: isBusy ? null : onStartRecording,
-              icon: const Icon(Icons.play_circle_outline_rounded),
-              label: const Text('เริ่มบันทึกทริป (Start Recording)'),
+              onPressed: () async {
+                final id = _idController.text.trim();
+                final name = _nameController.text.trim();
+                if (id.isEmpty || name.isEmpty) return;
+                await ref
+                    .read(profileProvider.notifier)
+                    .addDriver(driverId: id, displayName: name);
+                if (context.mounted) Navigator.pop(context);
+              },
+              icon: const Icon(Icons.person_add_alt_1_rounded),
+              label: const Text('เพิ่มและเลือกผู้ขับนี้'),
             ),
           ],
         ),
       ),
-    );
-  }
-}
-
-class _DiagnosticsCard extends StatelessWidget {
-  const _DiagnosticsCard({required this.diagnostics});
-
-  final DatabaseDiagnostics diagnostics;
-
-  @override
-  Widget build(BuildContext context) {
-    final isWal = diagnostics.journalMode.toLowerCase() == 'wal';
-
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'SQLite Status (evsense.db)',
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
-            const SizedBox(height: 12),
-            _KeyValueRow(
-              label: 'Journal Mode',
-              value: diagnostics.journalMode.toUpperCase(),
-              valueColor: isWal ? AppColors.primary : AppColors.warning,
-            ),
-            const Divider(height: 16),
-            _KeyValueRow(
-              label: 'Foreign Keys',
-              value: diagnostics.foreignKeysEnabled ? 'ON' : 'OFF',
-              valueColor: diagnostics.foreignKeysEnabled
-                  ? AppColors.primary
-                  : AppColors.danger,
-            ),
-            const Divider(height: 16),
-            _KeyValueRow(
-              label: 'Busy Timeout',
-              value: '${diagnostics.busyTimeoutMs} ms',
-            ),
-            const Divider(height: 16),
-            _KeyValueRow(
-              label: 'Tables Seeded',
-              value:
-                  '${diagnostics.vehicleCount} vehicle • ${diagnostics.driverCount} driver • ${diagnostics.tripCount} trips',
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _SeedCard extends StatelessWidget {
-  const _SeedCard({required this.vehicle, required this.driver});
-
-  final Vehicle? vehicle;
-  final Driver? driver;
-
-  @override
-  Widget build(BuildContext context) {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'ข้อมูลตั้งต้น (Seed Data)',
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
-            const SizedBox(height: 12),
-            _KeyValueRow(
-              label: 'ผู้ขับขี่เริ่มต้น',
-              value: driver?.displayName ?? 'ไม่พบข้อมูล',
-            ),
-            const Divider(height: 16),
-            _KeyValueRow(
-              label: 'รุ่นรถกรณีศึกษา',
-              value: vehicle?.displayLabel ?? 'ไม่พบข้อมูล',
-            ),
-            if (vehicle != null) ...[
-              const Divider(height: 16),
-              _KeyValueRow(
-                label: 'แบตเตอรี่ / ระยะทาง',
-                value:
-                    '${vehicle!.batteryKwh} kWh (${vehicle!.batteryType ?? '-'}) • ${vehicle!.ratedRangeKm?.toStringAsFixed(0) ?? '-'} กม. (${vehicle!.rangeStandard ?? '-'})',
-              ),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _KeyValueRow extends StatelessWidget {
-  const _KeyValueRow({
-    required this.label,
-    required this.value,
-    this.valueColor,
-  });
-
-  final String label;
-  final String value;
-  final Color? valueColor;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Expanded(
-          flex: 2,
-          child: Text(
-            label,
-            style: Theme.of(context).textTheme.bodyMedium,
-          ),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          flex: 3,
-          child: Text(
-            value,
-            textAlign: TextAlign.end,
-            style: TextStyle(
-              fontWeight: FontWeight.w600,
-              color: valueColor ?? AppColors.textPrimary,
-            ),
-          ),
-        ),
-      ],
     );
   }
 }

@@ -103,4 +103,27 @@ class TripRepository {
       whereArgs: [trip.tripId],
     );
   }
+
+  /// Returns `end_odo_km` from the most recently completed trip (optionally
+  /// filtered by [vehicleId]) to help drivers verify their starting odometer.
+  Future<double?> getLatestCompletedOdometerKm({String? vehicleId}) async {
+    final db = await _dbHelper.database;
+    final where = vehicleId != null
+        ? 'status = ? AND end_odo_km IS NOT NULL AND vehicle_id = ?'
+        : 'status = ? AND end_odo_km IS NOT NULL';
+    final whereArgs = vehicleId != null
+        ? <Object?>['COMPLETED', vehicleId]
+        : <Object?>['COMPLETED'];
+
+    final rows = await db.query(
+      'trips',
+      columns: ['end_odo_km'],
+      where: where,
+      whereArgs: whereArgs,
+      orderBy: 'COALESCE(end_time_utc, start_time_utc) DESC',
+      limit: 1,
+    );
+    if (rows.isEmpty) return null;
+    return (rows.first['end_odo_km'] as num?)?.toDouble();
+  }
 }
