@@ -1,0 +1,125 @@
+import 'package:sqflite/sqflite.dart';
+import 'package:evsense/core/database/database_helper.dart';
+import 'package:evsense/core/database/models/telemetry_point.dart';
+
+class TripTelemetrySummary {
+  const TripTelemetrySummary({
+    required this.pointCount,
+    required this.noFixCount,
+    required this.lastElapsedSec,
+    required this.lastTimestampUtcMs,
+    this.lastLat,
+    this.lastLon,
+  });
+
+  final int pointCount;
+  final int noFixCount;
+  final int lastElapsedSec;
+  final int? lastTimestampUtcMs;
+  final double? lastLat;
+  final double? lastLon;
+}
+
+class TelemetryRepository {
+  TelemetryRepository(this._dbHelper);
+
+  final DatabaseHelper _dbHelper;
+
+  /// Inserts a batch of telemetry points inside a single SQLite transaction.
+  ///
+  /// Per Hard Rule 4, points are buffered at 1 Hz and flushed in batches every
+  /// 5 seconds rather than opening a transaction every second.
+  Future<int> insertBatch(List<TelemetryPoint> points) async {
+    if (points.isEmpty) return 0;
+
+    final db = await _dbHelper.database;
+    await db.transaction((txn) async {
+      final batch = txn.batch();
+      for (final point in points) {
+        batch.insert(
+          'telemetry_points',
+          point.toMap(),
+          conflictAlgorithm: ConflictAlgorithm.replace,
+        );
+      }
+      await batch.commit(noResult: true);
+    });
+    return points.length;
+  }
+
+  Future<List<TelemetryPoint>> getByTripId(String tripId) async {
+    final db = await _dbHelper.database;
+    final rows = await db.query(
+      'telemetry_points',
+      where: 'trip_id = ?',
+      whereArgs: [tripId],
+      orderBy: 'timestamp_utc_ms ASC',
+    );
+    return rows.map(TelemetryPoint.fromMap).toList();
+  }
+
+  Future<int> countByTripId(String tripId) async {
+    final db = await _dbHelper.database;
+    final count = Sqflite.firstIntValue(
+      await db.rawQuery(
+        'SELECT COUNT(*) FROM telemetry_points WHERE trip_id = ?;',
+        [tripId],
+      ),
+    );
+    return count ?? 0;
+  }
+
+  Future<TelemetryPoint?> getLastPoint(String tripId) async {
+    final db = await _dbHelper.database;
+    final rows = await db.query(
+      'telemetry_points',
+      where: 'trip_id = ?',
+      whereArgs: [tripId],
+      orderBy: 'timestamp_utc_ms DESC',
+      limit: 1,
+    );
+    if (rows.isEmpty) return null;
+    return TelemetryPoint.fromMap(rows.first);
+  }
+
+  Future<TelemetryPoint?> getLastValidGpsPoint(String tripId) async {
+    final db = await _dbHelper.database;
+    final rows = await db.query(
+      'telemetry_points',
+      where: 'trip_id = ? AND lat IS NOT NULL AND lon IS NOT NULL',
+      whereArgs: [tripId],
+      orderBy: 'timestamp_utc_ms DESC',
+      limit: 1,
+    );
+    if (rows.isEmpty) return null;
+    return TelemetryPoint.fromMap(rows.first);
+  }
+
+  Future<TripTelemetrySummary> getSummary(String tripId) async {
+    final db = await _dbHelper.database;
+    final aggRows = await db.rawQuery(
+      '''
+      SELECT
+        COUNT(*) AS point_count,
+        SUM(CASE WHEN gps_provider_status = 'NO_FIX' THEN 1 ELSE 0 END) AS no_fix_count,
+        MAX(elapsed_sec) AS max_elapsed_sec,
+        MAX(timestamp_utc_ms) AS max_timestamp_utc_ms
+      FROM telemetry_points
+      WHERE trip_id = ?;
+      ''',
+      [tripId],
+    );
+
+    final agg = aggRows.first;
+    final lastValidGps = await getLastValidGpsPoint(tripId);
+
+    return TripTelemetrySummary(
+      pointCount: (agg['point_count'] as num?)?.toInt() ?? 0,
+      noFixCount: (agg['no_fix_count'] as num?)?.toInt() ?? 0,
+      lastElapsedSec: (agg['max_elapsed_sec'] as num?)?.toInt() ?? 0,
+      lastTimestampUtcMs: (agg['max_timestamp_utc_ms'] as num?)?.toInt(),
+      lastLat: lastValidGps?.lat,
+      lastLon: lastValidGps?.lon,
+    );
+  }
+}

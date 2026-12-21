@@ -19,11 +19,11 @@ void main() {
     expect(vehicle.curbWeightKg, isNull);
   });
 
-  testWidgets('EvSenseApp renders Phase 0 shell without overflow', (
+  testWidgets('EvSenseApp renders Phase 1 shell without overflow', (
     tester,
   ) async {
     await tester.pumpWidget(const ProviderScope(child: EvSenseApp()));
     expect(find.text('EVSense Logger v1'), findsOneWidget);
-    expect(find.text('Phase 0 Ready'), findsOneWidget);
+    expect(find.text('Phase 1 Engine'), findsOneWidget);
   });
 }

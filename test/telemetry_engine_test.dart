@@ -1,0 +1,264 @@
+import 'dart:math' as math;
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:evsense/core/database/models/telemetry_point.dart';
+import 'package:evsense/core/sensors/accel_window_accumulator.dart';
+import 'package:evsense/core/sensors/idle_detector.dart';
+import 'package:evsense/core/sensors/telemetry_buffer.dart';
+import 'package:evsense/core/utils/geo_utils.dart';
+import 'package:evsense/features/trip_logger/application/trip_recorder_state.dart';
+
+void main() {
+  group('GeoUtils', () {
+    test('classifies GPS status per Hard Rule 5 without dropping points', () {
+      expect(
+        GeoUtils.classifyGpsStatus(hasFix: false, accuracyM: 5.0),
+        GpsProviderStatus.noFix,
+      );
+      expect(
+        GeoUtils.classifyGpsStatus(hasFix: true, accuracyM: 12.4),
+        GpsProviderStatus.ok,
+      );
+      expect(
+        GeoUtils.classifyGpsStatus(hasFix: true, accuracyM: 20.0),
+        GpsProviderStatus.ok,
+      );
+      expect(
+        GeoUtils.classifyGpsStatus(hasFix: true, accuracyM: 20.1),
+        GpsProviderStatus.lowAccuracy,
+      );
+      expect(
+        GeoUtils.classifyGpsStatus(hasFix: true, accuracyM: null),
+        GpsProviderStatus.lowAccuracy,
+      );
+    });
+
+    test('computes Haversine distance accurately', () {
+      // ~111.19 km per degree of latitude
+      final meters = GeoUtils.haversineDistanceMeters(
+        lat1: 14.0,
+        lon1: 100.7,
+        lat2: 14.001,
+        lon2: 100.7,
+      );
+      expect(meters, closeTo(111.19, 1.0));
+    });
+
+    test('guards live GPS distance against jitter and teleport spikes', () {
+      expect(
+        GeoUtils.shouldAccumulateDistance(accuracyM: 10, deltaMeters: 0.5),
+        isFalse,
+      );
+      expect(
+        GeoUtils.shouldAccumulateDistance(accuracyM: 80, deltaMeters: 15.0),
+        isFalse,
+      );
+      expect(
+        GeoUtils.shouldAccumulateDistance(accuracyM: 10, deltaMeters: 200.0),
+        isFalse,
+      );
+      expect(
+        GeoUtils.shouldAccumulateDistance(accuracyM: 12, deltaMeters: 25.0),
+        isTrue,
+      );
+    });
+  });
+
+  group('AccelWindowAccumulator (Gyro-Safe Fallback)', () {
+    test('averages axes and computes RMS magnitude over 1-second window', () {
+      final acc = AccelWindowAccumulator(startedAtMs: 1000);
+      acc.addSample(3.0, 4.0, 0.0); // mag = 5.0, mag^2 = 25
+      acc.addSample(0.0, 0.0, 0.0); // mag = 0.0, mag^2 = 0
+
+      final snap = acc.takeWindowSnapshot(2000);
+      expect(snap.isGyroAvailable, isTrue);
+      expect(snap.userAx, closeTo(1.5, 1e-6));
+      expect(snap.userAy, closeTo(2.0, 1e-6));
+      expect(snap.userAz, closeTo(0.0, 1e-6));
+      expect(snap.accelMagRms, closeTo(math.sqrt(12.5), 1e-6));
+
+      // Window resets after draining
+      final next = acc.takeWindowSnapshot(3000);
+      expect(next.isGyroAvailable, isTrue);
+      expect(next.accelMagRms, isNull);
+    });
+
+    test('falls back to NULL when no event arrives within 3 seconds', () {
+      final acc = AccelWindowAccumulator(
+        startedAtMs: 1000,
+        fallbackTimeoutMs: 3000,
+      );
+
+      final beforeTimeout = acc.takeWindowSnapshot(3500);
+      expect(beforeTimeout.isGyroAvailable, isTrue);
+      expect(beforeTimeout.accelMagRms, isNull);
+
+      final afterTimeout = acc.takeWindowSnapshot(4000);
+      expect(afterTimeout.isGyroAvailable, isFalse);
+      expect(afterTimeout.userAx, isNull);
+      expect(afterTimeout.userAy, isNull);
+      expect(afterTimeout.userAz, isNull);
+      expect(afterTimeout.accelMagRms, isNull);
+    });
+
+    test('marks gyro unavailable immediately on stream error', () {
+      final acc = AccelWindowAccumulator(startedAtMs: 1000);
+      acc.markStreamError();
+
+      final snap = acc.takeWindowSnapshot(1500);
+      expect(snap.isGyroAvailable, isFalse);
+      expect(snap.accelMagRms, isNull);
+    });
+  });
+
+  group('IdleDetector', () {
+    test('fires once after 10 minutes below 1.0 km/h and resets on movement', () {
+      final detector = IdleDetector(
+        speedThresholdKmh: 1.0,
+        idleDurationSec: 600,
+      );
+
+      for (var i = 0; i < 599; i++) {
+        final fired = detector.recordSample(speedMs: 0.1, hasGpsFix: true);
+        expect(fired, isFalse);
+      }
+
+      // 600th second triggers alert
+      expect(detector.recordSample(speedMs: 0.1, hasGpsFix: true), isTrue);
+      expect(detector.isIdleAlertActive, isTrue);
+
+      // Subsequent idle seconds do not re-fire
+      expect(detector.recordSample(speedMs: 0.0, hasGpsFix: true), isFalse);
+      expect(detector.isIdleAlertActive, isTrue);
+
+      // Moving >= 1.0 km/h resets state
+      expect(detector.recordSample(speedMs: 2.0, hasGpsFix: true), isFalse);
+      expect(detector.isIdleAlertActive, isFalse);
+      expect(detector.consecutiveIdleSec, 0);
+    });
+
+    test('does not increment idle timer when GPS has NO_FIX', () {
+      final detector = IdleDetector(idleDurationSec: 5);
+      for (var i = 0; i < 10; i++) {
+        expect(detector.recordSample(speedMs: 0.0, hasGpsFix: false), isFalse);
+      }
+      expect(detector.isIdleAlertActive, isFalse);
+      expect(detector.consecutiveIdleSec, 0);
+    });
+  });
+
+  group('TelemetryBuffer', () {
+    TelemetryPoint makePoint(int sec) => TelemetryPoint(
+          tripId: 'trip-1',
+          timestampUtcMs: 1700000000000 + (sec * 1000),
+          elapsedSec: sec,
+          gpsProviderStatus: GpsProviderStatus.ok,
+        );
+
+    test('flushes automatically every 5 points and flushes remainder on stop', () async {
+      final flushedBatches = <int>[];
+      final buffer = TelemetryBuffer(
+        batchSize: 5,
+        onFlush: (batch) async {
+          flushedBatches.add(batch.length);
+        },
+      );
+
+      for (var i = 0; i < 4; i++) {
+        expect(await buffer.add(makePoint(i)), isFalse);
+      }
+      expect(buffer.pendingCount, 4);
+      expect(flushedBatches, isEmpty);
+
+      // 5th point triggers batch flush
+      expect(await buffer.add(makePoint(4)), isTrue);
+      expect(buffer.pendingCount, 0);
+      expect(buffer.flushedCount, 5);
+      expect(flushedBatches, [5]);
+
+      // Add 2 more points and flushNow on destroy
+      await buffer.add(makePoint(5));
+      await buffer.add(makePoint(6));
+      expect(await buffer.flushNow(), isTrue);
+      expect(buffer.flushedCount, 7);
+      expect(flushedBatches, [5, 2]);
+    });
+
+    test('preserves points in order when flush throws', () async {
+      var shouldFail = true;
+      final savedOrder = <int>[];
+      final buffer = TelemetryBuffer(
+        batchSize: 2,
+        onFlush: (batch) async {
+          if (shouldFail) {
+            throw StateError('transient sqlite error');
+          }
+          savedOrder.addAll(batch.map((p) => p.elapsedSec));
+        },
+      );
+
+      await buffer.add(makePoint(0));
+      await expectLater(buffer.add(makePoint(1)), throwsStateError);
+      expect(buffer.pendingCount, 2);
+
+      shouldFail = false;
+      expect(await buffer.add(makePoint(2)), isTrue);
+      expect(savedOrder, [0, 1, 2]);
+    });
+  });
+
+  group('TripRecorderState.applyTaskData', () {
+    test('updates gpsProviderStatus, speedMs, accuracyM, and gpsDistanceKm for HUD', () {
+      const initial = TripRecorderState(phase: TripRecorderPhase.recording);
+
+      final updated = initial.applyTaskData(<String, Object?>{
+        'type': 'telemetry_tick',
+        'trip_id': 'trip-1',
+        'elapsed_sec': 12,
+        'gps_distance_km': 0.42,
+        'saved_point_count': 10,
+        'pending_point_count': 2,
+        'gps_provider_status': GpsProviderStatus.ok,
+        'accuracy_m': 4.5,
+        'speed_ms': 10.0,
+        'accel_mag_rms': 0.35,
+        'is_gyro_available': true,
+        'is_idle_alert_active': false,
+        'consecutive_idle_sec': 0,
+        'last_flush_utc_ms': 1700000010000,
+      });
+
+      expect(updated.gpsProviderStatus, GpsProviderStatus.ok);
+      expect(updated.accuracyM, 4.5);
+      expect(updated.speedMs, 10.0);
+      expect(updated.speedKmh, closeTo(36.0, 1e-6));
+      expect(updated.gpsDistanceKm, closeTo(0.42, 1e-6));
+      expect(updated.savedPointCount, 10);
+      expect(updated.pendingPointCount, 2);
+
+      // Transitions back to NO_FIX and clears speed/accuracy cleanly
+      final lostFix = updated.applyTaskData(<String, Object?>{
+        'type': 'telemetry_tick',
+        'trip_id': 'trip-1',
+        'elapsed_sec': 18,
+        'gps_distance_km': 0.42,
+        'saved_point_count': 15,
+        'pending_point_count': 3,
+        'gps_provider_status': GpsProviderStatus.noFix,
+        'accuracy_m': null,
+        'speed_ms': null,
+        'accel_mag_rms': null,
+        'is_gyro_available': false,
+        'is_idle_alert_active': false,
+        'consecutive_idle_sec': 0,
+        'last_flush_utc_ms': 1700000015000,
+      });
+
+      expect(lostFix.gpsProviderStatus, GpsProviderStatus.noFix);
+      expect(lostFix.accuracyM, isNull);
+      expect(lostFix.speedMs, isNull);
+      expect(lostFix.speedKmh, isNull);
+      expect(lostFix.isGyroAvailable, isFalse);
+    });
+  });
+}
