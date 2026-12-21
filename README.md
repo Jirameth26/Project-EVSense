@@ -7,7 +7,7 @@
 
 ## 📊 ความคืบหน้า & บอร์ดติดตามงาน (Status & Project Board)
 สามารถดูสถานะงานล่าสุด **GitHub Projects**:
-* 👉 **[เปิดบอร์ด EVSense Project Board](ลิงก์ไปที่_GitHub_Projects)**
+* 👉 **[เปิดบอร์ด EVSense Project Board](https://github.com/users/Jirameth26/projects/1)**
 
 *(Track live progress on our GitHub Projects board above.)*
 
