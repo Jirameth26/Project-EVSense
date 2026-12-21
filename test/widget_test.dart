@@ -1,30 +1,29 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
-
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:material_ui/material_ui.dart';
-
-import 'package:evsense/main.dart';
+import 'package:evsense/app.dart';
+import 'package:evsense/core/constants/default_vehicle.dart';
 
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(const MyApp());
+  test('Default seed data matches OMODA C5 EV 2026 MAX+ spec', () {
+    const vehicle = DefaultSeedData.omodaC5Ev2026MaxPlus;
+    expect(vehicle.vehicleId, 'omoda_c5_ev_2026_max_plus');
+    expect(vehicle.brand, 'OMODA');
+    expect(vehicle.model, 'C5 EV MAX+');
+    expect(vehicle.modelYear, 2026);
+    expect(vehicle.batteryType, 'LFP');
+    expect(vehicle.batteryKwh, 50.6);
+    expect(vehicle.motorHp, 211);
+    expect(vehicle.ratedRangeKm, 422.0);
+    expect(vehicle.rangeStandard, 'NEDC');
+    expect(vehicle.dcMaxKw, 110.0);
+    expect(vehicle.curbWeightKg, isNull);
+  });
 
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
-
-    // Tap the '+' icon and trigger a frame.
-    await tester.tap(find.byIcon(Icons.add));
-    await tester.pump();
-
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
+  testWidgets('EvSenseApp renders Phase 0 shell without overflow', (
+    tester,
+  ) async {
+    await tester.pumpWidget(const ProviderScope(child: EvSenseApp()));
+    expect(find.text('EVSense Logger v1'), findsOneWidget);
+    expect(find.text('Phase 0 Ready'), findsOneWidget);
   });
 }
