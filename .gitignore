@@ -1,0 +1,10 @@
+.DS_Store
+*.zip
+*.csv
+*.db
+*.sqlite
+*.jks
+key.properties
+.env
+__pycache__/
+.venv/
