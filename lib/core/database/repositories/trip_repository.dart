@@ -2,6 +2,22 @@ import 'package:sqflite/sqflite.dart';
 import 'package:evsense/core/database/database_helper.dart';
 import 'package:evsense/core/database/models/trip.dart';
 
+enum TripHistoryFilter {
+  all,
+  unexported,
+  valid,
+}
+
+class DeletedTripPhotos {
+  const DeletedTripPhotos({
+    this.startPhotoPath,
+    this.endPhotoPath,
+  });
+
+  final String? startPhotoPath;
+  final String? endPhotoPath;
+}
+
 class TripRepository {
   TripRepository(this._dbHelper);
 
@@ -125,5 +141,113 @@ class TripRepository {
     );
     if (rows.isEmpty) return null;
     return (rows.first['end_odo_km'] as num?)?.toDouble();
+  }
+
+  /// Returns non-recording trips ordered newest-first, supporting filtering by
+  /// [TripHistoryFilter].
+  Future<List<Trip>> getHistoryTrips({
+    TripHistoryFilter filter = TripHistoryFilter.all,
+  }) async {
+    final db = await _dbHelper.database;
+    final (String where, List<Object?> whereArgs) = switch (filter) {
+      TripHistoryFilter.all => ('status != ?', <Object?>['RECORDING']),
+      TripHistoryFilter.unexported => (
+          "status = ? AND (sync_status != 'EXPORTED' OR exported_at_utc IS NULL)",
+          <Object?>['COMPLETED'],
+        ),
+      TripHistoryFilter.valid => (
+          'status = ? AND quality_flag = ?',
+          <Object?>['COMPLETED', 'VALID'],
+        ),
+    };
+
+    final rows = await db.query(
+      'trips',
+      where: where,
+      whereArgs: whereArgs,
+      orderBy: 'start_time_utc DESC',
+    );
+    return rows.map(Trip.fromMap).toList();
+  }
+
+  /// Fetches multiple trips by their [tripIds], ordered newest-first.
+  Future<List<Trip>> getByIds(List<String> tripIds) async {
+    if (tripIds.isEmpty) return const [];
+    final db = await _dbHelper.database;
+    final placeholders = List.filled(tripIds.length, '?').join(', ');
+    final rows = await db.query(
+      'trips',
+      where: 'trip_id IN ($placeholders)',
+      whereArgs: tripIds,
+      orderBy: 'start_time_utc DESC',
+    );
+    return rows.map(Trip.fromMap).toList();
+  }
+
+  /// Updates an edited trip from History/Detail.
+  ///
+  /// Per Hard Rule 9: if the trip was previously `'EXPORTED'`, resets
+  /// `sync_status = 'PENDING'` and clears `exported_at_utc = null` so the
+  /// updated ground truth is flagged for re-export.
+  Future<Trip> updateEditedTrip(Trip editedTrip) async {
+    final normalized = editedTrip.isExported
+        ? editedTrip.copyWith(
+            syncStatus: 'PENDING',
+            exportedAtUtc: null,
+          )
+        : editedTrip;
+    await update(normalized);
+    return normalized;
+  }
+
+  /// Deletes a trip row and its telemetry points inside a transaction,
+  /// returning the local photo paths so the caller can clean up files on disk.
+  Future<DeletedTripPhotos> deleteTrip(String tripId) async {
+    final db = await _dbHelper.database;
+    final existing = await getById(tripId);
+    final photos = DeletedTripPhotos(
+      startPhotoPath: existing?.startPhotoPath,
+      endPhotoPath: existing?.endPhotoPath,
+    );
+
+    await db.transaction((txn) async {
+      await txn.delete(
+        'telemetry_points',
+        where: 'trip_id = ?',
+        whereArgs: [tripId],
+      );
+      await txn.delete(
+        'trips',
+        where: 'trip_id = ?',
+        whereArgs: [tripId],
+      );
+    });
+
+    return photos;
+  }
+
+  /// Marks the given [tripIds] as exported at [exportedAtUtc] (ISO-8601 UTC).
+  /// Non-destructive: never deletes trips from SQLite (Hard Rule 9).
+  Future<void> markExported(
+    List<String> tripIds, {
+    required String exportedAtUtc,
+  }) async {
+    if (tripIds.isEmpty) return;
+    final db = await _dbHelper.database;
+    await db.transaction((txn) async {
+      final batch = txn.batch();
+      for (final id in tripIds) {
+        batch.update(
+          'trips',
+          {
+            'sync_status': 'EXPORTED',
+            'exported_at_utc': exportedAtUtc,
+          },
+          where: 'trip_id = ?',
+          whereArgs: [id],
+        );
+      }
+      await batch.commit(noResult: true);
+    });
   }
 }

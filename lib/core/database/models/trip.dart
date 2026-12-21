@@ -74,6 +74,127 @@ class Trip {
   final String syncStatus;
   final String? exportedAtUtc;
 
+  static const Object _unset = Object();
+
+  /// True if the trip has been exported and not modified since.
+  bool get isExported =>
+      syncStatus == 'EXPORTED' ||
+      (exportedAtUtc != null && exportedAtUtc!.isNotEmpty);
+
+  /// True if the trip passed all quality checks (`VALID`).
+  bool get isValidQuality => qualityFlag == 'VALID';
+
+  /// Individual quality flag tokens (e.g. `['SHORT_TRIP', 'GPS_GAP']`).
+  List<String> get qualityFlags {
+    final raw = qualityFlag;
+    if (raw == null || raw.trim().isEmpty) return const [];
+    return raw
+        .split(',')
+        .map((e) => e.trim())
+        .where((e) => e.isNotEmpty)
+        .toList();
+  }
+
+  /// Battery SoC consumed (`startSoc - endSoc`), or `null` if `endSoc` is unset.
+  double? get deltaSoc => endSoc != null ? startSoc - endSoc! : null;
+
+  Trip copyWith({
+    String? tripId,
+    String? schemaVersion,
+    String? appVersion,
+    String? deviceModel,
+    String? driverId,
+    String? vehicleId,
+    String? startTimeUtc,
+    Object? endTimeUtc = _unset,
+    int? timezoneOffsetMin,
+    Object? durationSec = _unset,
+    double? startSoc,
+    Object? endSoc = _unset,
+    double? startOdoKm,
+    Object? endOdoKm = _unset,
+    Object? odoDistanceKm = _unset,
+    Object? gpsDistanceKm = _unset,
+    Object? dashKwh100km = _unset,
+    Object? calcKwh100km = _unset,
+    Object? driveMode = _unset,
+    Object? acSetting = _unset,
+    Object? passengers = _unset,
+    bool? isRaining,
+    bool? isHeavyTraffic,
+    bool? isHilly,
+    bool? hasAuxLoad,
+    Object? notes = _unset,
+    Object? startPhotoPath = _unset,
+    Object? endPhotoPath = _unset,
+    String? status,
+    Object? qualityFlag = _unset,
+    int? pointCount,
+    String? syncStatus,
+    Object? exportedAtUtc = _unset,
+  }) {
+    return Trip(
+      tripId: tripId ?? this.tripId,
+      schemaVersion: schemaVersion ?? this.schemaVersion,
+      appVersion: appVersion ?? this.appVersion,
+      deviceModel: deviceModel ?? this.deviceModel,
+      driverId: driverId ?? this.driverId,
+      vehicleId: vehicleId ?? this.vehicleId,
+      startTimeUtc: startTimeUtc ?? this.startTimeUtc,
+      endTimeUtc: identical(endTimeUtc, _unset)
+          ? this.endTimeUtc
+          : endTimeUtc as String?,
+      timezoneOffsetMin: timezoneOffsetMin ?? this.timezoneOffsetMin,
+      durationSec: identical(durationSec, _unset)
+          ? this.durationSec
+          : durationSec as int?,
+      startSoc: startSoc ?? this.startSoc,
+      endSoc: identical(endSoc, _unset) ? this.endSoc : endSoc as double?,
+      startOdoKm: startOdoKm ?? this.startOdoKm,
+      endOdoKm:
+          identical(endOdoKm, _unset) ? this.endOdoKm : endOdoKm as double?,
+      odoDistanceKm: identical(odoDistanceKm, _unset)
+          ? this.odoDistanceKm
+          : odoDistanceKm as double?,
+      gpsDistanceKm: identical(gpsDistanceKm, _unset)
+          ? this.gpsDistanceKm
+          : gpsDistanceKm as double?,
+      dashKwh100km: identical(dashKwh100km, _unset)
+          ? this.dashKwh100km
+          : dashKwh100km as double?,
+      calcKwh100km: identical(calcKwh100km, _unset)
+          ? this.calcKwh100km
+          : calcKwh100km as double?,
+      driveMode:
+          identical(driveMode, _unset) ? this.driveMode : driveMode as String?,
+      acSetting:
+          identical(acSetting, _unset) ? this.acSetting : acSetting as String?,
+      passengers: identical(passengers, _unset)
+          ? this.passengers
+          : passengers as int?,
+      isRaining: isRaining ?? this.isRaining,
+      isHeavyTraffic: isHeavyTraffic ?? this.isHeavyTraffic,
+      isHilly: isHilly ?? this.isHilly,
+      hasAuxLoad: hasAuxLoad ?? this.hasAuxLoad,
+      notes: identical(notes, _unset) ? this.notes : notes as String?,
+      startPhotoPath: identical(startPhotoPath, _unset)
+          ? this.startPhotoPath
+          : startPhotoPath as String?,
+      endPhotoPath: identical(endPhotoPath, _unset)
+          ? this.endPhotoPath
+          : endPhotoPath as String?,
+      status: status ?? this.status,
+      qualityFlag: identical(qualityFlag, _unset)
+          ? this.qualityFlag
+          : qualityFlag as String?,
+      pointCount: pointCount ?? this.pointCount,
+      syncStatus: syncStatus ?? this.syncStatus,
+      exportedAtUtc: identical(exportedAtUtc, _unset)
+          ? this.exportedAtUtc
+          : exportedAtUtc as String?,
+    );
+  }
+
   Map<String, Object?> toMap() => {
         'trip_id': tripId,
         'schema_version': schemaVersion,

@@ -12,6 +12,7 @@ import 'package:evsense/core/database/repositories/telemetry_repository.dart';
 import 'package:evsense/core/utils/dashboard_photo_service.dart';
 import 'package:evsense/core/utils/number_format_utils.dart';
 import 'package:evsense/core/utils/trip_validators.dart';
+import 'package:evsense/core/widgets/anomaly_warning_dialog.dart';
 import 'package:evsense/core/widgets/dashboard_photo_card.dart';
 import 'package:evsense/core/widgets/responsive_scaffold.dart';
 import 'package:evsense/core/widgets/status_badge.dart';
@@ -181,15 +182,20 @@ class _EndTripScreenState extends ConsumerState<EndTripScreen> {
     if (endSoc < 0 || endSoc > 100) return null;
     if (endOdo <= data.trip.startOdoKm) return null;
 
+    final effectivePointCount = data.summary.pointCount > 0
+        ? data.summary.pointCount
+        : data.trip.pointCount;
+
     return TripValidators.evaluateEndTrip(
       startSoc: data.trip.startSoc,
       endSoc: endSoc,
       startOdoKm: data.trip.startOdoKm,
       endOdoKm: endOdo,
       batteryKwh: data.vehicle.batteryKwh,
-      pointCount: data.summary.pointCount,
+      pointCount: effectivePointCount,
       noFixCount: data.summary.noFixCount,
       hasGpsGapOver60Sec: data.hasGpsGapOver60Sec,
+      gpsDistanceKm: data.trip.gpsDistanceKm ?? 0.0,
     );
   }
 
@@ -209,15 +215,20 @@ class _EndTripScreenState extends ConsumerState<EndTripScreen> {
     final endOdo = TripValidators.parseNumber(_endOdoController.text)!;
     final dashKwh = TripValidators.parseNumber(_dashKwhController.text);
 
+    final effectivePointCount = data.summary.pointCount > 0
+        ? data.summary.pointCount
+        : data.trip.pointCount;
+
     final evaluation = TripValidators.evaluateEndTrip(
       startSoc: data.trip.startSoc,
       endSoc: endSoc,
       startOdoKm: data.trip.startOdoKm,
       endOdoKm: endOdo,
       batteryKwh: data.vehicle.batteryKwh,
-      pointCount: data.summary.pointCount,
+      pointCount: effectivePointCount,
       noFixCount: data.summary.noFixCount,
       hasGpsGapOver60Sec: data.hasGpsGapOver60Sec,
+      gpsDistanceKm: data.trip.gpsDistanceKm ?? 0.0,
     );
 
     if (evaluation.isChargedMidTrip && !allowChargedMidTrip) {
@@ -227,6 +238,14 @@ class _EndTripScreenState extends ConsumerState<EndTripScreen> {
             'กรุณาตรวจสอบตัวเลข หรือเลือกปุ่ม "บันทึกเป็นทริปมีชาร์จแทรก (CHARGED_MID_TRIP)" ด้านล่าง';
       });
       return;
+    }
+
+    if (evaluation.requiresSoftWarningDialog) {
+      final proceed = await showTripAnomalyWarningDialog(
+        context,
+        evaluation: evaluation,
+      );
+      if (!proceed || !mounted) return;
     }
 
     setState(() {

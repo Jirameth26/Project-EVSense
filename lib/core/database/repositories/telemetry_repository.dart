@@ -20,6 +20,26 @@ class TripTelemetrySummary {
   final double? lastLon;
 }
 
+class TripTelemetryDetailedStats {
+  const TripTelemetryDetailedStats({
+    required this.pointCount,
+    required this.okCount,
+    required this.lowAccuracyCount,
+    required this.noFixCount,
+    required this.accelAvailableCount,
+    required this.hasGpsGapOver60Sec,
+  });
+
+  final int pointCount;
+  final int okCount;
+  final int lowAccuracyCount;
+  final int noFixCount;
+  final int accelAvailableCount;
+  final bool hasGpsGapOver60Sec;
+
+  bool get hasAccelerometerData => accelAvailableCount > 0;
+}
+
 class TelemetryRepository {
   TelemetryRepository(this._dbHelper);
 
@@ -171,5 +191,36 @@ class TelemetryRepository {
       }
     }
     return false;
+  }
+
+  /// Returns detailed GPS quality & accelerometer availability breakdown for
+  /// Trip Detail display and post-edit `quality_flag` re-evaluation.
+  Future<TripTelemetryDetailedStats> getDetailedStats(String tripId) async {
+    final db = await _dbHelper.database;
+    final aggRows = await db.rawQuery(
+      '''
+      SELECT
+        COUNT(*) AS point_count,
+        SUM(CASE WHEN gps_provider_status = 'OK' THEN 1 ELSE 0 END) AS ok_count,
+        SUM(CASE WHEN gps_provider_status = 'LOW_ACCURACY' THEN 1 ELSE 0 END) AS low_accuracy_count,
+        SUM(CASE WHEN gps_provider_status = 'NO_FIX' THEN 1 ELSE 0 END) AS no_fix_count,
+        SUM(CASE WHEN accel_mag_rms IS NOT NULL THEN 1 ELSE 0 END) AS accel_available_count
+      FROM telemetry_points
+      WHERE trip_id = ?;
+      ''',
+      [tripId],
+    );
+
+    final agg = aggRows.first;
+    final hasGap = await hasGpsGapOverSeconds(tripId);
+
+    return TripTelemetryDetailedStats(
+      pointCount: (agg['point_count'] as num?)?.toInt() ?? 0,
+      okCount: (agg['ok_count'] as num?)?.toInt() ?? 0,
+      lowAccuracyCount: (agg['low_accuracy_count'] as num?)?.toInt() ?? 0,
+      noFixCount: (agg['no_fix_count'] as num?)?.toInt() ?? 0,
+      accelAvailableCount: (agg['accel_available_count'] as num?)?.toInt() ?? 0,
+      hasGpsGapOver60Sec: hasGap,
+    );
   }
 }

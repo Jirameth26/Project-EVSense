@@ -185,5 +185,103 @@ void main() {
       expect(combined.calcKwh100km, isNull);
       expect(combined.qualityFlag, 'CHARGED_MID_TRIP,SHORT_TRIP,GPS_GAP');
     });
+
+    test('ODO_GPS_MISMATCH passes normal trips and flags large discrepancies', () {
+      // 20 km odo vs 16 km GPS: |20 - 16| = 4 <= max(5, 7) -> VALID
+      final normal = TripValidators.evaluateEndTrip(
+        startSoc: 80,
+        endSoc: 74,
+        startOdoKm: 10000,
+        endOdoKm: 10020,
+        batteryKwh: 50.6,
+        pointCount: 1200,
+        noFixCount: 0,
+        hasGpsGapOver60Sec: false,
+        gpsDistanceKm: 16.0,
+      );
+      expect(normal.isOdoGpsMismatch, isFalse);
+      expect(normal.qualityFlag, 'VALID');
+      expect(normal.requiresSoftWarningDialog, isFalse);
+
+      // 90,001 km typo vs 0 km GPS -> ODO_GPS_MISMATCH
+      final hugeTypo = TripValidators.evaluateEndTrip(
+        startSoc: 80,
+        endSoc: 75,
+        startOdoKm: 10000,
+        endOdoKm: 100001,
+        batteryKwh: 50.6,
+        pointCount: 1200,
+        noFixCount: 0,
+        hasGpsGapOver60Sec: false,
+        gpsDistanceKm: 0.0,
+      );
+      expect(hugeTypo.isOdoGpsMismatch, isTrue);
+      expect(hugeTypo.qualityFlag, 'ODO_GPS_MISMATCH');
+      expect(hugeTypo.requiresSoftWarningDialog, isTrue);
+
+      // 35 km odo vs 20 km GPS: |35 - 20| = 15 > max(5, 12.25) -> ODO_GPS_MISMATCH
+      final moderateMismatch = TripValidators.evaluateEndTrip(
+        startSoc: 80,
+        endSoc: 70,
+        startOdoKm: 10000,
+        endOdoKm: 10035,
+        batteryKwh: 50.6,
+        pointCount: 1800,
+        noFixCount: 0,
+        hasGpsGapOver60Sec: false,
+        gpsDistanceKm: 20.0,
+      );
+      expect(moderateMismatch.isOdoGpsMismatch, isTrue);
+      expect(moderateMismatch.qualityFlag, 'ODO_GPS_MISMATCH');
+    });
+
+    test('LOW_GPS_POINTS flags pointCount < 60 and preserves priority ordering', () {
+      final lowPoints = TripValidators.evaluateEndTrip(
+        startSoc: 80,
+        endSoc: 75,
+        startOdoKm: 10000,
+        endOdoKm: 10020,
+        batteryKwh: 50.6,
+        pointCount: 59,
+        noFixCount: 0,
+        hasGpsGapOver60Sec: false,
+        gpsDistanceKm: 19.5,
+      );
+      expect(lowPoints.isLowGpsPoints, isTrue);
+      expect(lowPoints.qualityFlag, 'LOW_GPS_POINTS');
+      expect(lowPoints.requiresSoftWarningDialog, isTrue);
+
+      final atThreshold = TripValidators.evaluateEndTrip(
+        startSoc: 80,
+        endSoc: 75,
+        startOdoKm: 10000,
+        endOdoKm: 10020,
+        batteryKwh: 50.6,
+        pointCount: 60,
+        noFixCount: 0,
+        hasGpsGapOver60Sec: false,
+        gpsDistanceKm: 19.5,
+      );
+      expect(atThreshold.isLowGpsPoints, isFalse);
+      expect(atThreshold.qualityFlag, 'VALID');
+
+      // Priority order: CHARGED_MID_TRIP -> ODO_GPS_MISMATCH -> SHORT_TRIP -> GPS_GAP -> LOW_GPS_POINTS
+      final allFlags = TripValidators.evaluateEndTrip(
+        startSoc: 70,
+        endSoc: 80,
+        startOdoKm: 10000,
+        endOdoKm: 10010, // 10 km (< 15 -> SHORT_TRIP, >= 5 vs 0 GPS -> ODO_GPS_MISMATCH)
+        batteryKwh: 50.6,
+        pointCount: 30, // < 60 -> LOW_GPS_POINTS
+        noFixCount: 10, // 33% > 10% -> GPS_GAP
+        hasGpsGapOver60Sec: true,
+        gpsDistanceKm: 0.0,
+      );
+      expect(allFlags.calcKwh100km, isNull);
+      expect(
+        allFlags.qualityFlag,
+        'CHARGED_MID_TRIP,ODO_GPS_MISMATCH,SHORT_TRIP,GPS_GAP,LOW_GPS_POINTS',
+      );
+    });
   });
 }

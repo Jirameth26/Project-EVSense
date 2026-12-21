@@ -1,8 +1,16 @@
+import 'dart:math' as math;
+
+import 'package:evsense/core/utils/number_format_utils.dart';
+
 /// Pure validation, calculation, and quality-flag evaluation logic for
 /// EVSense Logger v1 Pre-Trip and End-Trip forms.
 abstract final class TripValidators {
   static const double shortTripDistanceThresholdKm = 15.0;
   static const double gpsNoFixRatioThreshold = 0.10;
+  static const double odoGpsMismatchMinOdoKm = 5.0;
+  static const double odoGpsMismatchMinDiffKm = 5.0;
+  static const double odoGpsMismatchRatioThreshold = 0.35;
+  static const int lowGpsPointsThreshold = 60;
 
   /// Parses a numeric string entered on mobile keyboards (ignores commas/spaces).
   static double? parseNumber(String? raw) {
@@ -86,6 +94,13 @@ abstract final class TripValidators {
 
   /// Evaluates End-Trip calculations, hard errors, soft warnings, and automatic
   /// `quality_flag` values according to `docs/EVSense_Logger_v1.md`.
+  ///
+  /// Flag evaluation order:
+  /// 1. `CHARGED_MID_TRIP` (`end_soc > start_soc`, `calc_kwh_100km = null`)
+  /// 2. `ODO_GPS_MISMATCH` (`odo >= 5 km` and `|odo - gps| > max(5, 0.35 * odo)`)
+  /// 3. `SHORT_TRIP`, `GPS_GAP`
+  /// 4. `LOW_GPS_POINTS` (`pointCount < 60`)
+  /// 5. `VALID` (when no flags apply)
   static TripEvaluation evaluateEndTrip({
     required double startSoc,
     required double endSoc,
@@ -95,6 +110,7 @@ abstract final class TripValidators {
     required int pointCount,
     required int noFixCount,
     required bool hasGpsGapOver60Sec,
+    double? gpsDistanceKm,
   }) {
     final odoDistanceKm = endOdoKm - startOdoKm;
     final deltaSoc = startSoc - endSoc;
@@ -107,29 +123,46 @@ abstract final class TripValidators {
         ? ((startSoc - endSoc) * batteryKwh) / odoDistanceKm
         : null;
 
+    final isOdoGpsMismatch = gpsDistanceKm != null &&
+        odoDistanceKm >= odoGpsMismatchMinOdoKm &&
+        (odoDistanceKm - gpsDistanceKm).abs() >
+            math.max(
+              odoGpsMismatchMinDiffKm,
+              odoGpsMismatchRatioThreshold * odoDistanceKm,
+            );
     final isShortTrip =
         odoDistanceKm < shortTripDistanceThresholdKm || startSoc == endSoc;
     final noFixRatio = pointCount > 0 ? noFixCount / pointCount : 0.0;
     final hasGpsGap =
         hasGpsGapOver60Sec || noFixRatio > gpsNoFixRatioThreshold;
+    final isLowGpsPoints = pointCount < lowGpsPointsThreshold;
 
     final flags = <String>[];
     if (isChargedMidTrip) flags.add('CHARGED_MID_TRIP');
+    if (isOdoGpsMismatch) flags.add('ODO_GPS_MISMATCH');
     if (isShortTrip) flags.add('SHORT_TRIP');
     if (hasGpsGap) flags.add('GPS_GAP');
+    if (isLowGpsPoints) flags.add('LOW_GPS_POINTS');
 
     final qualityFlag = flags.isEmpty ? 'VALID' : flags.join(',');
 
     final warnings = <String>[];
     if (isChargedMidTrip) {
       warnings.add(
-        '% แบตปลายทาง (${endSoc.toStringAsFixed(1)}%) มากกว่าตอนเริ่ม (${startSoc.toStringAsFixed(1)}%) '
+        '% แบตปลายทาง (${NumberFormatUtils.formatSoc(endSoc)}) มากกว่าตอนเริ่ม (${NumberFormatUtils.formatSoc(startSoc)}) '
         'หากมีการแวะชาร์จกลางทาง สามารถเลือกบันทึกเป็น CHARGED_MID_TRIP ได้',
+      );
+    }
+    if (isOdoGpsMismatch) {
+      warnings.add(
+        'ระยะทางจากเลขไมล์ (${NumberFormatUtils.formatOdo(odoDistanceKm)}) '
+        'ต่างจากระยะ GPS (${NumberFormatUtils.formatCompact(gpsDistanceKm, maxDecimals: 1)} กม.) มากผิดปกติ '
+        '(จะติดป้าย ODO_GPS_MISMATCH)',
       );
     }
     if (odoDistanceKm > 0 && odoDistanceKm < shortTripDistanceThresholdKm) {
       warnings.add(
-        'ระยะทาง ${odoDistanceKm.toStringAsFixed(1)} กม. สั้นกว่าเกณฑ์แนะนำ 15 กม. (จะติดป้าย SHORT_TRIP)',
+        'ระยะทาง ${NumberFormatUtils.formatOdo(odoDistanceKm)} สั้นกว่าเกณฑ์แนะนำ 15 กม. (จะติดป้าย SHORT_TRIP)',
       );
     } else if (startSoc == endSoc) {
       warnings.add(
@@ -141,14 +174,23 @@ abstract final class TripValidators {
         'ตรวจพบสัญญาณ GPS ขาดหายต่อเนื่องเกิน 60 วินาที หรือจุด NO_FIX เกิน 10% (จะติดป้าย GPS_GAP)',
       );
     }
+    if (isLowGpsPoints) {
+      warnings.add(
+        'จำนวนจุด GPS มีเพียง $pointCount จุด (น้อยกว่า $lowGpsPointsThreshold จุด) (จะติดป้าย LOW_GPS_POINTS)',
+      );
+    }
 
     return TripEvaluation(
       odoDistanceKm: odoDistanceKm,
       deltaSoc: deltaSoc,
       calcKwh100km: calcKwh100km,
       isChargedMidTrip: isChargedMidTrip,
+      isOdoGpsMismatch: isOdoGpsMismatch,
       isShortTrip: isShortTrip,
       hasGpsGap: hasGpsGap,
+      isLowGpsPoints: isLowGpsPoints,
+      gpsDistanceKm: gpsDistanceKm,
+      pointCount: pointCount,
       qualityFlags: flags,
       qualityFlag: qualityFlag,
       softWarnings: warnings,
@@ -162,8 +204,12 @@ class TripEvaluation {
     required this.deltaSoc,
     required this.calcKwh100km,
     required this.isChargedMidTrip,
+    this.isOdoGpsMismatch = false,
     required this.isShortTrip,
     required this.hasGpsGap,
+    this.isLowGpsPoints = false,
+    this.gpsDistanceKm,
+    this.pointCount = 0,
     required this.qualityFlags,
     required this.qualityFlag,
     required this.softWarnings,
@@ -173,9 +219,17 @@ class TripEvaluation {
   final double deltaSoc;
   final double? calcKwh100km;
   final bool isChargedMidTrip;
+  final bool isOdoGpsMismatch;
   final bool isShortTrip;
   final bool hasGpsGap;
+  final bool isLowGpsPoints;
+  final double? gpsDistanceKm;
+  final int pointCount;
   final List<String> qualityFlags;
   final String qualityFlag;
   final List<String> softWarnings;
+
+  /// True when a soft-warning confirmation dialog should prompt the driver
+  /// before saving (warns without blocking).
+  bool get requiresSoftWarningDialog => isOdoGpsMismatch || isLowGpsPoints;
 }
