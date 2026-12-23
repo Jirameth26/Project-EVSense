@@ -117,43 +117,62 @@ class TelemetryTaskHandler extends TaskHandler {
       key: TelemetryServiceKeys.tripId,
     );
 
-    if (storedTripId != null && storedTripId.isNotEmpty) {
-      _tripId = storedTripId;
-      _startEpochMs = await FlutterForegroundTask.getData<int>(
-            key: TelemetryServiceKeys.startEpochMs,
-          ) ??
-          DateTime.now().toUtc().millisecondsSinceEpoch;
-      _savedPointCount = await FlutterForegroundTask.getData<int>(
+    String? resolvedTripId =
+        (storedTripId != null && storedTripId.isNotEmpty) ? storedTripId : null;
+    int? prefStartEpochMs;
+    int prefPointCount = 0;
+    double prefGpsDistanceKm = 0.0;
+    double? prefLastLat;
+    double? prefLastLon;
+
+    if (resolvedTripId != null) {
+      prefStartEpochMs = await FlutterForegroundTask.getData<int>(
+        key: TelemetryServiceKeys.startEpochMs,
+      );
+      prefPointCount = await FlutterForegroundTask.getData<int>(
             key: TelemetryServiceKeys.initialPointCount,
           ) ??
           0;
-      _gpsDistanceKm = await FlutterForegroundTask.getData<double>(
+      prefGpsDistanceKm = await FlutterForegroundTask.getData<double>(
             key: TelemetryServiceKeys.initialGpsDistanceKm,
           ) ??
           0.0;
-      _lastValidLat = await FlutterForegroundTask.getData<double>(
+      prefLastLat = await FlutterForegroundTask.getData<double>(
         key: TelemetryServiceKeys.initialLastLat,
       );
-      _lastValidLon = await FlutterForegroundTask.getData<double>(
+      prefLastLon = await FlutterForegroundTask.getData<double>(
         key: TelemetryServiceKeys.initialLastLon,
       );
-      return;
     }
 
-    // Fallback: if OS restarted the service without prefs, recover from SQLite.
-    final activeTrip = await _tripRepo.getActiveRecordingTrip();
-    if (activeTrip == null) return;
+    // Always reconcile with SQLite so that if Android restarts the foreground
+    // service while the screen is off, we never reset distance/point counts
+    // back to stale initial SharedPreferences values (e.g. 0.0 km).
+    final dbTrip = resolvedTripId != null
+        ? await _tripRepo.getById(resolvedTripId)
+        : await _tripRepo.getActiveRecordingTrip();
 
-    final summary = await _telemetryRepo.getSummary(activeTrip.tripId);
-    _tripId = activeTrip.tripId;
-    _startEpochMs = DateTime.tryParse(activeTrip.startTimeUtc)
+    if (resolvedTripId == null && dbTrip == null) return;
+
+    final effectiveTripId = resolvedTripId ?? dbTrip!.tripId;
+    final summary = await _telemetryRepo.getSummary(effectiveTripId);
+    final computedDistanceKm =
+        await _telemetryRepo.computeGpsDistanceKm(effectiveTripId);
+
+    _tripId = effectiveTripId;
+    _startEpochMs = prefStartEpochMs ??
+        DateTime.tryParse(dbTrip?.startTimeUtc ?? '')
             ?.toUtc()
             .millisecondsSinceEpoch ??
         DateTime.now().toUtc().millisecondsSinceEpoch;
-    _savedPointCount = summary.pointCount;
-    _gpsDistanceKm = activeTrip.gpsDistanceKm ?? 0.0;
-    _lastValidLat = summary.lastLat;
-    _lastValidLon = summary.lastLon;
+    _savedPointCount = math.max(prefPointCount, summary.pointCount);
+    _gpsDistanceKm = math.max(
+      prefGpsDistanceKm,
+      math.max(dbTrip?.gpsDistanceKm ?? 0.0, computedDistanceKm),
+    );
+    _lastValidLat = summary.lastLat ?? prefLastLat;
+    _lastValidLon = summary.lastLon ?? prefLastLon;
+    _lastValidGpsMs = summary.lastTimestampUtcMs;
   }
 
   Future<void> _seedLastKnownPosition() async {
@@ -346,7 +365,14 @@ class TelemetryTaskHandler extends TaskHandler {
               ? pos.speedAccuracy
               : null;
 
-      if (_lastValidLat != null && _lastValidLon != null) {
+      if (_lastValidLat == null || _lastValidLon == null) {
+        if (accuracyM == null ||
+            accuracyM <= GeoUtils.maxDistanceAccuracyMeters) {
+          _lastValidLat = lat;
+          _lastValidLon = lon;
+          _lastValidGpsMs = nowMs;
+        }
+      } else if (lat != _lastValidLat || lon != _lastValidLon) {
         final deltaMeters = GeoUtils.haversineDistanceMeters(
           lat1: _lastValidLat!,
           lon1: _lastValidLon!,
@@ -356,17 +382,25 @@ class TelemetryTaskHandler extends TaskHandler {
         final deltaSec = _lastValidGpsMs == null
             ? 1
             : math.max(1, (nowMs - _lastValidGpsMs!) ~/ 1000);
-        if (GeoUtils.shouldAccumulateDistance(
-          accuracyM: accuracyM,
+        if (GeoUtils.isTeleportSpike(
           deltaMeters: deltaMeters,
           elapsedDeltaSec: deltaSec,
         )) {
+          _lastValidLat = lat;
+          _lastValidLon = lon;
+          _lastValidGpsMs = nowMs;
+        } else if (GeoUtils.shouldAccumulateDistance(
+          accuracyM: accuracyM,
+          deltaMeters: deltaMeters,
+          elapsedDeltaSec: deltaSec,
+          speedMs: speedMs,
+        )) {
           _gpsDistanceKm += deltaMeters / 1000.0;
+          _lastValidLat = lat;
+          _lastValidLon = lon;
+          _lastValidGpsMs = nowMs;
         }
       }
-      _lastValidLat = lat;
-      _lastValidLon = lon;
-      _lastValidGpsMs = nowMs;
     }
 
     final accel = _accelAccumulator?.takeWindowSnapshot(nowMs) ??

@@ -1,6 +1,7 @@
 import 'package:sqflite/sqflite.dart';
 import 'package:evsense/core/database/database_helper.dart';
 import 'package:evsense/core/database/models/telemetry_point.dart';
+import 'package:evsense/core/utils/geo_utils.dart';
 
 class TripTelemetrySummary {
   const TripTelemetrySummary({
@@ -76,6 +77,33 @@ class TelemetryRepository {
       orderBy: 'timestamp_utc_ms ASC',
     );
     return rows.map(TelemetryPoint.fromMap).toList();
+  }
+
+  /// Recomputes authoritative total GPS distance (km) directly from all
+  /// persisted `telemetry_points` of [tripId].
+  ///
+  /// Acts as the Single Source of Truth so OS foreground-service restarts
+  /// while the screen is off can never reset `trips.gps_distance_km` to 0.
+  Future<double> computeGpsDistanceKm(String tripId) async {
+    final db = await _dbHelper.database;
+    final rows = await db.query(
+      'telemetry_points',
+      columns: [
+        'trip_id',
+        'timestamp_utc_ms',
+        'elapsed_sec',
+        'lat',
+        'lon',
+        'speed_ms',
+        'accuracy_m',
+      ],
+      where: 'trip_id = ? AND lat IS NOT NULL AND lon IS NOT NULL',
+      whereArgs: [tripId],
+      orderBy: 'timestamp_utc_ms ASC',
+    );
+    if (rows.length < 2) return 0.0;
+    final points = rows.map(TelemetryPoint.fromMap).toList();
+    return GeoUtils.computeTotalDistanceKm(points);
   }
 
   Future<int> countByTripId(String tripId) async {

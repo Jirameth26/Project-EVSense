@@ -59,6 +59,11 @@ class TripRecorderNotifier extends Notifier<TripRecorderState> {
       }
 
       final summary = await _telemetryRepo.getSummary(activeTrip.tripId);
+      final computedDistanceKm =
+          await _telemetryRepo.computeGpsDistanceKm(activeTrip.tripId);
+      final authoritativeDistanceKm = computedDistanceKm > 0
+          ? computedDistanceKm
+          : (activeTrip.gpsDistanceKm ?? 0.0);
       final startEpochMs = DateTime.tryParse(activeTrip.startTimeUtc)
               ?.toUtc()
               .millisecondsSinceEpoch ??
@@ -73,7 +78,7 @@ class TripRecorderNotifier extends Notifier<TripRecorderState> {
           phase: TripRecorderPhase.recording,
           activeTrip: activeTrip,
           elapsedSec: elapsedSec,
-          gpsDistanceKm: activeTrip.gpsDistanceKm ?? 0.0,
+          gpsDistanceKm: authoritativeDistanceKm,
           savedPointCount: summary.pointCount,
         );
       } else {
@@ -81,7 +86,7 @@ class TripRecorderNotifier extends Notifier<TripRecorderState> {
           phase: TripRecorderPhase.crashRecovered,
           recoveredTrip: activeTrip,
           elapsedSec: elapsedSec,
-          gpsDistanceKm: activeTrip.gpsDistanceKm ?? 0.0,
+          gpsDistanceKm: authoritativeDistanceKm,
           savedPointCount: summary.pointCount,
         );
       }
@@ -207,11 +212,15 @@ class TripRecorderNotifier extends Notifier<TripRecorderState> {
 
     try {
       final summary = await _telemetryRepo.getSummary(recovered.tripId);
+      final computedDistanceKm =
+          await _telemetryRepo.computeGpsDistanceKm(recovered.tripId);
       final startEpochMs = DateTime.tryParse(recovered.startTimeUtc)
               ?.toUtc()
               .millisecondsSinceEpoch ??
           DateTime.now().toUtc().millisecondsSinceEpoch;
-      final gpsDistanceKm = recovered.gpsDistanceKm ?? 0.0;
+      final gpsDistanceKm = computedDistanceKm > 0
+          ? computedDistanceKm
+          : (recovered.gpsDistanceKm ?? 0.0);
 
       final result = await TelemetryForegroundService.startForTrip(
         tripId: recovered.tripId,
@@ -258,10 +267,15 @@ class TripRecorderNotifier extends Notifier<TripRecorderState> {
 
     await TelemetryForegroundService.stop();
     final summary = await _telemetryRepo.getSummary(recovered.tripId);
+    final computedDistanceKm =
+        await _telemetryRepo.computeGpsDistanceKm(recovered.tripId);
+    final authoritativeDistanceKm = computedDistanceKm > 0
+        ? computedDistanceKm
+        : (recovered.gpsDistanceKm ?? state.gpsDistanceKm);
     await _tripRepo.updateRecordingProgress(
       tripId: recovered.tripId,
       pointCount: summary.pointCount,
-      gpsDistanceKm: recovered.gpsDistanceKm ?? state.gpsDistanceKm,
+      gpsDistanceKm: authoritativeDistanceKm,
       durationSec: summary.lastElapsedSec,
     );
 
@@ -280,6 +294,11 @@ class TripRecorderNotifier extends Notifier<TripRecorderState> {
     await TelemetryForegroundService.stop();
 
     final summary = await _telemetryRepo.getSummary(trip.tripId);
+    final computedDistanceKm =
+        await _telemetryRepo.computeGpsDistanceKm(trip.tripId);
+    final authoritativeDistanceKm = computedDistanceKm > 0
+        ? computedDistanceKm
+        : state.gpsDistanceKm;
     final durationSec = summary.lastElapsedSec > 0
         ? summary.lastElapsedSec
         : state.elapsedSec;
@@ -287,7 +306,7 @@ class TripRecorderNotifier extends Notifier<TripRecorderState> {
     await _tripRepo.updateRecordingProgress(
       tripId: trip.tripId,
       pointCount: summary.pointCount,
-      gpsDistanceKm: state.gpsDistanceKm,
+      gpsDistanceKm: authoritativeDistanceKm,
       durationSec: durationSec,
     );
 
@@ -304,13 +323,18 @@ class TripRecorderNotifier extends Notifier<TripRecorderState> {
     await TelemetryForegroundService.stop();
 
     final summary = await _telemetryRepo.getSummary(trip.tripId);
+    final computedDistanceKm =
+        await _telemetryRepo.computeGpsDistanceKm(trip.tripId);
+    final authoritativeDistanceKm = computedDistanceKm > 0
+        ? computedDistanceKm
+        : state.gpsDistanceKm;
     await _tripRepo.markAborted(
       tripId: trip.tripId,
       endTimeUtc: DateTime.now().toUtc().toIso8601String(),
       durationSec: summary.lastElapsedSec > 0
           ? summary.lastElapsedSec
           : state.elapsedSec,
-      gpsDistanceKm: state.gpsDistanceKm,
+      gpsDistanceKm: authoritativeDistanceKm,
       pointCount: summary.pointCount,
     );
 

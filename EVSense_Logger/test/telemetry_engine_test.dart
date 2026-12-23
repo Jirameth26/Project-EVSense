@@ -61,6 +61,119 @@ void main() {
         GeoUtils.shouldAccumulateDistance(accuracyM: 12, deltaMeters: 25.0),
         isTrue,
       );
+      // Moving slowly in traffic (speedMs >= 0.5) allows 0.5m+ steps
+      expect(
+        GeoUtils.shouldAccumulateDistance(
+          accuracyM: 10,
+          deltaMeters: 0.7,
+          speedMs: 0.7,
+        ),
+        isTrue,
+      );
+    });
+
+    test('computeTotalDistanceKm preserves slow crawl, handles duplicate cached fixes, and rejects stationary drift/teleports', () {
+      // 1. Stationary jitter around a single spot -> 0 km drift
+      final stationaryPoints = <TelemetryPoint>[
+        for (var i = 0; i < 10; i++)
+          TelemetryPoint(
+            tripId: 't_stat',
+            timestampUtcMs: 1000000 + i * 1000,
+            elapsedSec: i,
+            lat: 14.0478400 + (i.isEven ? 0.000002 : -0.000002), // ~0.22m jitter
+            lon: 100.8656600,
+            speedMs: 0.0,
+            accuracyM: 8.0,
+          ),
+      ];
+      expect(GeoUtils.computeTotalDistanceKm(stationaryPoints), closeTo(0.0, 1e-6));
+
+      // 2. Slow traffic crawl: 100 steps of ~0.7m each (~70m total) even with speedMs = null
+      final crawlPoints = <TelemetryPoint>[
+        for (var i = 0; i <= 100; i++)
+          TelemetryPoint(
+            tripId: 't_crawl',
+            timestampUtcMs: 1000000 + i * 1000,
+            elapsedSec: i,
+            lat: 14.000000 + i * 0.0000063, // ~0.7m per second
+            lon: 100.700000,
+            speedMs: null,
+            accuracyM: 8.0,
+          ),
+      ];
+      expect(
+        GeoUtils.computeTotalDistanceKm(crawlPoints),
+        closeTo(0.070, 0.005),
+      );
+
+      // 3. Duplicate cached coordinates followed by 4-second highway jump (100m in 4s = 25 m/s)
+      final highwayWithDuplicates = <TelemetryPoint>[
+        const TelemetryPoint(
+          tripId: 't_hw',
+          timestampUtcMs: 1000000,
+          elapsedSec: 0,
+          lat: 14.0000,
+          lon: 100.7000,
+          speedMs: 25.0,
+          accuracyM: 10.0,
+        ),
+        // Cached duplicate at t=1s, 2s, 3s
+        const TelemetryPoint(
+          tripId: 't_hw',
+          timestampUtcMs: 1001000,
+          elapsedSec: 1,
+          lat: 14.0000,
+          lon: 100.7000,
+          speedMs: 25.0,
+          accuracyM: 10.0,
+        ),
+        const TelemetryPoint(
+          tripId: 't_hw',
+          timestampUtcMs: 1003000,
+          elapsedSec: 3,
+          lat: 14.0000,
+          lon: 100.7000,
+          speedMs: 25.0,
+          accuracyM: 10.0,
+        ),
+        // Real fix at t=4s: ~111m north (valid for 4s, would fail if dt was reset to 1s!)
+        const TelemetryPoint(
+          tripId: 't_hw',
+          timestampUtcMs: 1004000,
+          elapsedSec: 4,
+          lat: 14.0010,
+          lon: 100.7000,
+          speedMs: 27.0,
+          accuracyM: 10.0,
+        ),
+      ];
+      expect(
+        GeoUtils.computeTotalDistanceKm(highwayWithDuplicates),
+        closeTo(0.1112, 0.002),
+      );
+
+      // 4. Teleport spike (1.1 km in 1s) is rejected without adding bogus distance
+      final withTeleport = <TelemetryPoint>[
+        const TelemetryPoint(
+          tripId: 't_tp',
+          timestampUtcMs: 1000000,
+          elapsedSec: 0,
+          lat: 14.0000,
+          lon: 100.7000,
+          speedMs: 15.0,
+          accuracyM: 10.0,
+        ),
+        const TelemetryPoint(
+          tripId: 't_tp',
+          timestampUtcMs: 1001000,
+          elapsedSec: 1,
+          lat: 14.0100, // ~1.11 km jump in 1s -> teleport
+          lon: 100.7000,
+          speedMs: 15.0,
+          accuracyM: 10.0,
+        ),
+      ];
+      expect(GeoUtils.computeTotalDistanceKm(withTeleport), closeTo(0.0, 1e-6));
     });
   });
 
