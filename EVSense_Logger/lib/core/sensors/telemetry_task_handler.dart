@@ -11,6 +11,7 @@ import 'package:evsense/core/database/models/telemetry_point.dart';
 import 'package:evsense/core/database/repositories/telemetry_repository.dart';
 import 'package:evsense/core/database/repositories/trip_repository.dart';
 import 'package:evsense/core/sensors/accel_window_accumulator.dart';
+import 'package:evsense/core/sensors/gps_stall_watchdog.dart';
 import 'package:evsense/core/sensors/idle_detector.dart';
 import 'package:evsense/core/sensors/telemetry_buffer.dart';
 import 'package:evsense/core/utils/geo_utils.dart';
@@ -59,6 +60,7 @@ class TelemetryTaskHandler extends TaskHandler {
   Timer? _gpsFallbackTimer;
 
   AccelWindowAccumulator? _accelAccumulator;
+  late final GpsStallWatchdog _gpsWatchdog;
   late final IdleDetector _idleDetector;
   late final TelemetryBuffer _buffer;
 
@@ -78,6 +80,7 @@ class TelemetryTaskHandler extends TaskHandler {
     _tripRepo = TripRepository(dbHelper);
     _telemetryRepo = TelemetryRepository(dbHelper);
 
+    _gpsWatchdog = GpsStallWatchdog();
     _idleDetector = IdleDetector(
       speedThresholdKmh: 1.0,
       idleDurationSec: 600,
@@ -178,10 +181,27 @@ class TelemetryTaskHandler extends TaskHandler {
   Future<void> _seedLastKnownPosition() async {
     try {
       final lastKnown = await Geolocator.getLastKnownPosition();
-      if (lastKnown != null) {
+      if (lastKnown == null) {
+        debugPrint('[EVSense GPS] getLastKnownPosition() returned null');
+        return;
+      }
+
+      final nowMs = DateTime.now().toUtc().millisecondsSinceEpoch;
+      final acceptable = GpsStallWatchdog.isAcceptableSeedPosition(
+        positionTimestamp: lastKnown.timestamp,
+        nowUtcMs: nowMs,
+        accuracyM: lastKnown.accuracy,
+      );
+      if (acceptable) {
         _recordIncomingPosition(lastKnown, source: 'lastKnown');
       } else {
-        debugPrint('[EVSense GPS] getLastKnownPosition() returned null');
+        final ageSec =
+            (nowMs - lastKnown.timestamp.toUtc().millisecondsSinceEpoch) ~/
+                1000;
+        debugPrint(
+          '[EVSense GPS] Ignored stale/low-accuracy lastKnown fix '
+          '(age=${ageSec}s, acc=${lastKnown.accuracy.toStringAsFixed(1)}m)',
+        );
       }
     } catch (error, stackTrace) {
       debugPrint(
@@ -276,6 +296,7 @@ class TelemetryTaskHandler extends TaskHandler {
   void _recordIncomingPosition(Position position, {required String source}) {
     _latestPosition = position;
     _latestPositionReceivedMs = DateTime.now().toUtc().millisecondsSinceEpoch;
+    _gpsWatchdog.recordFreshFix();
     debugPrint(
       '[EVSense GPS] Fix from $source: '
       'lat=${position.latitude.toStringAsFixed(6)}, '
@@ -329,11 +350,23 @@ class TelemetryTaskHandler extends TaskHandler {
     final hasFreshFix = pos != null &&
         (nowMs - _latestPositionReceivedMs) <= _gpsStaleThresholdMs;
 
-    // If stream has stalled for >= 5s after fallback engaged, supplement with getCurrentPosition.
-    if (!hasFreshFix &&
-        _usingForceLocationManager &&
-        _tickCounter % _gpsFallbackTimeoutSec == 0) {
-      unawaited(_pollCurrentPositionFallback());
+    // Mid-trip GPS stall recovery (handles OEM background throttling such as
+    // ColorOS pausing FusedLocationProvider while the screen is off).
+    switch (_gpsWatchdog.onTick(hasFreshFix: hasFreshFix)) {
+      case GpsWatchdogAction.restartWithLocationManager:
+        debugPrint(
+          '[EVSense GPS] Mid-trip GPS stall detected '
+          '(${_gpsWatchdog.consecutiveStaleTicks}s without fix) -> '
+          'restarting stream with forceLocationManager: true and polling',
+        );
+        _gpsFallbackTimer?.cancel();
+        _gpsFallbackTimer = null;
+        _startGpsStream(forceLocationManager: true);
+        unawaited(_pollCurrentPositionFallback());
+      case GpsWatchdogAction.pollCurrentPosition:
+        unawaited(_pollCurrentPositionFallback());
+      case GpsWatchdogAction.none:
+        break;
     }
 
     final validAccuracy =

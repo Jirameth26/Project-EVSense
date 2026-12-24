@@ -460,6 +460,10 @@ class _EndTripScreenState extends ConsumerState<EndTripScreen> {
                                 labelText: '% แบตปลายทาง *',
                                 hintText:
                                     'เช่น ${NumberFormatUtils.formatPlain(suggestedEndSoc)}',
+                                prefixIcon: const Icon(
+                                  Icons.battery_std_rounded,
+                                  color: AppColors.primary,
+                                ),
                                 suffixText: '%',
                               ),
                               validator: (value) => TripValidators.validateSoc(
@@ -491,6 +495,10 @@ class _EndTripScreenState extends ConsumerState<EndTripScreen> {
                                 labelText: 'เลขไมล์ปลายทาง *',
                                 hintText:
                                     'เช่น ${NumberFormatUtils.formatPlain(suggestedEndOdo)}',
+                                prefixIcon: const Icon(
+                                  Icons.speed_rounded,
+                                  color: AppColors.secondary,
+                                ),
                                 suffixText: 'กม.',
                               ),
                               validator: (value) =>
@@ -541,6 +549,10 @@ class _EndTripScreenState extends ConsumerState<EndTripScreen> {
                           decoration: const InputDecoration(
                             labelText: 'อัตราสิ้นเปลืองหน้าจอรถ (ไม่บังคับ)',
                             hintText: 'เช่น 13.8',
+                            prefixIcon: Icon(
+                              Icons.electric_bolt_rounded,
+                              color: AppColors.warning,
+                            ),
                             suffixText: 'kWh/100km',
                           ),
                           validator: TripValidators.validateDashKwh100km,
@@ -600,9 +612,14 @@ class _EndTripScreenState extends ConsumerState<EndTripScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Text(
-                          'บริบทการขับขี่ (1-Tap Chips)',
-                          style: Theme.of(context).textTheme.titleLarge,
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: Text(
+                            'บริบทการขับขี่ (1-Tap Chips)',
+                            maxLines: 1,
+                            style: Theme.of(context).textTheme.titleLarge,
+                          ),
                         ),
                         const SizedBox(height: 14),
                         const _ChipSectionLabel('โหมดขับขี่'),
@@ -972,10 +989,19 @@ class _LiveEvaluationCard extends StatelessWidget {
                     color: AppColors.textPrimary,
                   ),
                 ),
-                StatusBadge(
-                  label: evaluation.qualityFlag,
-                  tone: isValid ? StatusTone.success : StatusTone.warning,
-                ),
+                if (evaluation.qualityFlags.isEmpty)
+                  const StatusBadge(
+                    label: 'VALID',
+                    tone: StatusTone.success,
+                  )
+                else
+                  for (final flag in evaluation.qualityFlags)
+                    StatusBadge(
+                      label: flag,
+                      tone: flag == 'CHARGED_MID_TRIP'
+                          ? StatusTone.danger
+                          : StatusTone.warning,
+                    ),
               ],
             ),
             const SizedBox(height: 8),

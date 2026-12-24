@@ -371,9 +371,14 @@ class _HomePreTripScreenState extends ConsumerState<HomePreTripScreen>
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Text(
-                      'ข้อมูลหน้าปัดก่อนออกเดินทาง',
-                      style: Theme.of(context).textTheme.titleLarge,
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        'ข้อมูลหน้าปัดก่อนออกเดินทาง',
+                        maxLines: 1,
+                        style: Theme.of(context).textTheme.titleLarge,
+                      ),
                     ),
                     const SizedBox(height: 4),
                     Text(
@@ -406,6 +411,10 @@ class _HomePreTripScreenState extends ConsumerState<HomePreTripScreen>
                           decoration: const InputDecoration(
                             labelText: '% แบตเริ่มต้น',
                             hintText: 'เช่น 100',
+                            prefixIcon: Icon(
+                              Icons.battery_charging_full_rounded,
+                              color: AppColors.primary,
+                            ),
                             suffixText: '%',
                           ),
                           validator: (value) => TripValidators.validateSoc(
@@ -441,6 +450,10 @@ class _HomePreTripScreenState extends ConsumerState<HomePreTripScreen>
                                 hintText: latestOdo != null
                                     ? 'เช่น ${NumberFormatUtils.formatPlain(latestOdo)}'
                                     : 'เช่น 10000',
+                                prefixIcon: const Icon(
+                                  Icons.speed_rounded,
+                                  color: AppColors.secondary,
+                                ),
                                 suffixText: 'กม.',
                               ),
                               validator: TripValidators.validateStartOdometer,

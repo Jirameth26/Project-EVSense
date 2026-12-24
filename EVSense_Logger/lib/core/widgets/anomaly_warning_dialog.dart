@@ -109,23 +109,41 @@ class _TripAnomalyWarningDialog extends StatelessWidget {
           ],
         ),
       ),
+      actionsPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
       actions: [
-        OutlinedButton(
-          key: const ValueKey('anomaly_dialog_back_button'),
-          style: OutlinedButton.styleFrom(
-            minimumSize: const Size(0, 44),
-          ),
-          onPressed: () => Navigator.of(context).pop(false),
-          child: const Text('กลับไปแก้ไข'),
-        ),
-        FilledButton(
-          key: const ValueKey('anomaly_dialog_save_anyway_button'),
-          style: FilledButton.styleFrom(
-            backgroundColor: AppColors.warning,
-            minimumSize: const Size(0, 44),
-          ),
-          onPressed: () => Navigator.of(context).pop(true),
-          child: const Text('บันทึกอยู่ดี'),
+        Row(
+          children: [
+            Expanded(
+              child: OutlinedButton(
+                key: const ValueKey('anomaly_dialog_back_button'),
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size(0, 46),
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                ),
+                onPressed: () => Navigator.of(context).pop(false),
+                child: const FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text('กลับไปแก้ไข', maxLines: 1),
+                ),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: FilledButton(
+                key: const ValueKey('anomaly_dialog_save_anyway_button'),
+                style: FilledButton.styleFrom(
+                  backgroundColor: AppColors.warning,
+                  minimumSize: const Size(0, 46),
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                ),
+                onPressed: () => Navigator.of(context).pop(true),
+                child: const FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text('บันทึกอยู่ดี', maxLines: 1),
+                ),
+              ),
+            ),
+          ],
         ),
       ],
     );

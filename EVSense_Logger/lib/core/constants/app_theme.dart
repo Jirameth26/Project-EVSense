@@ -154,6 +154,7 @@ abstract final class AppTheme {
         ),
         titleLarge: TextStyle(
           fontFamily: fontFamily,
+          fontSize: 18,
           fontWeight: FontWeight.w600,
           color: AppColors.textPrimary,
         ),

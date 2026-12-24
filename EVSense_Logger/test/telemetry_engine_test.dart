@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:evsense/core/database/models/telemetry_point.dart';
 import 'package:evsense/core/sensors/accel_window_accumulator.dart';
+import 'package:evsense/core/sensors/gps_stall_watchdog.dart';
 import 'package:evsense/core/sensors/idle_detector.dart';
 import 'package:evsense/core/sensors/telemetry_buffer.dart';
 import 'package:evsense/core/utils/geo_utils.dart';
@@ -372,6 +373,115 @@ void main() {
       expect(lostFix.speedMs, isNull);
       expect(lostFix.speedKmh, isNull);
       expect(lostFix.isGyroAvailable, isFalse);
+    });
+  });
+
+  group('GpsStallWatchdog', () {
+    test('escalates from poll (10s) to LocationManager restart (15s, 45s) and resets on fix', () {
+      final watchdog = GpsStallWatchdog();
+
+      // Fresh fixes keep counter at 0 and return none
+      for (var i = 0; i < 5; i++) {
+        expect(watchdog.onTick(hasFreshFix: true), GpsWatchdogAction.none);
+        expect(watchdog.consecutiveStaleTicks, 0);
+      }
+
+      // 1..9s stale -> none
+      for (var s = 1; s <= 9; s++) {
+        expect(watchdog.onTick(hasFreshFix: false), GpsWatchdogAction.none);
+      }
+
+      // 10s stale -> pollCurrentPosition
+      expect(
+        watchdog.onTick(hasFreshFix: false),
+        GpsWatchdogAction.pollCurrentPosition,
+      );
+
+      // 11..14s stale -> none
+      for (var s = 11; s <= 14; s++) {
+        expect(watchdog.onTick(hasFreshFix: false), GpsWatchdogAction.none);
+      }
+
+      // 15s stale -> restartWithLocationManager
+      expect(
+        watchdog.onTick(hasFreshFix: false),
+        GpsWatchdogAction.restartWithLocationManager,
+      );
+
+      // 16..19s -> none, 20s -> poll
+      for (var s = 16; s <= 19; s++) {
+        expect(watchdog.onTick(hasFreshFix: false), GpsWatchdogAction.none);
+      }
+      expect(
+        watchdog.onTick(hasFreshFix: false),
+        GpsWatchdogAction.pollCurrentPosition,
+      );
+
+      // Advance to 45s -> second restartWithLocationManager
+      GpsWatchdogAction? actionAt45;
+      for (var s = 21; s <= 45; s++) {
+        final action = watchdog.onTick(hasFreshFix: false);
+        if (s == 45) actionAt45 = action;
+      }
+      expect(actionAt45, GpsWatchdogAction.restartWithLocationManager);
+
+      // Fresh fix resets stall counter immediately
+      watchdog.recordFreshFix();
+      expect(watchdog.consecutiveStaleTicks, 0);
+      expect(watchdog.onTick(hasFreshFix: true), GpsWatchdogAction.none);
+    });
+
+    test('isAcceptableSeedPosition rejects stale or low-accuracy cached cell-tower fixes', () {
+      final now = DateTime.utc(2026, 12, 24, 11, 43, 49);
+      final nowMs = now.millisecondsSinceEpoch;
+
+      // Fresh, accurate GPS fix (5s old, 12m) -> accepted
+      expect(
+        GpsStallWatchdog.isAcceptableSeedPosition(
+          positionTimestamp: now.subtract(const Duration(seconds: 5)),
+          nowUtcMs: nowMs,
+          accuracyM: 12.0,
+        ),
+        isTrue,
+      );
+
+      // Low-accuracy cached cell-tower fix (62.05m, exact d367f383 case) -> rejected
+      expect(
+        GpsStallWatchdog.isAcceptableSeedPosition(
+          positionTimestamp: now.subtract(const Duration(seconds: 2)),
+          nowUtcMs: nowMs,
+          accuracyM: 62.05,
+        ),
+        isFalse,
+      );
+
+      // Stale fix (60s old, 8m) -> rejected
+      expect(
+        GpsStallWatchdog.isAcceptableSeedPosition(
+          positionTimestamp: now.subtract(const Duration(seconds: 60)),
+          nowUtcMs: nowMs,
+          accuracyM: 8.0,
+        ),
+        isFalse,
+      );
+
+      // Missing timestamp or accuracy -> rejected
+      expect(
+        GpsStallWatchdog.isAcceptableSeedPosition(
+          positionTimestamp: null,
+          nowUtcMs: nowMs,
+          accuracyM: 8.0,
+        ),
+        isFalse,
+      );
+      expect(
+        GpsStallWatchdog.isAcceptableSeedPosition(
+          positionTimestamp: now,
+          nowUtcMs: nowMs,
+          accuracyM: null,
+        ),
+        isFalse,
+      );
     });
   });
 }
