@@ -225,7 +225,7 @@ void main() {
 
       // Initially shows D01, latest odometer hint, dynamic hintText, and clean subtitle.
       expect(find.text('Driver: D01'), findsOneWidget);
-      expect(find.text('Enter battery % and odometer from dashboard'), findsOneWidget);
+      expect(find.text('Enter dashboard battery & odometer'), findsOneWidget);
       expect(find.text('Last trip odometer: 12,475 km'), findsOneWidget);
       expect(find.text('12475'), findsOneWidget);
       expect(find.text('Start Trip'), findsOneWidget);

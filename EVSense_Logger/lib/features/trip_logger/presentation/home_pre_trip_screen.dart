@@ -382,7 +382,9 @@ class _HomePreTripScreenState extends ConsumerState<HomePreTripScreen>
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      'Enter battery % and odometer from dashboard',
+                      'Enter dashboard battery & odometer',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                         fontSize: 13,
                       ),
@@ -411,7 +413,7 @@ class _HomePreTripScreenState extends ConsumerState<HomePreTripScreen>
                               fontFeatures: [FontFeature.tabularFigures()],
                             ),
                             decoration: const InputDecoration(
-                              labelText: 'Battery (%)',
+                              labelText: 'Battery',
                               hintText: 'e.g. 85',
                               isDense: true,
                               contentPadding: EdgeInsets.symmetric(
@@ -495,7 +497,7 @@ class _HomePreTripScreenState extends ConsumerState<HomePreTripScreen>
                     ],
                     const SizedBox(height: 12),
                     DashboardPhotoCard(
-                      title: 'Dashboard Photo (Optional)',
+                      title: 'Photo (Optional)',
                       photoPath: _startPhotoPath,
                       isCapturing: _isCapturingPhoto,
                       compact: true,

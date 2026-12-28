@@ -459,7 +459,7 @@ class _EndTripScreenState extends ConsumerState<EndTripScreen> {
                                   fontFeatures: [FontFeature.tabularFigures()],
                                 ),
                                 decoration: InputDecoration(
-                                  labelText: 'Battery (%)',
+                                  labelText: 'Battery',
                                   hintText:
                                       'e.g. ${NumberFormatUtils.formatPlain(suggestedEndSoc)}',
                                   isDense: true,
@@ -568,7 +568,7 @@ class _EndTripScreenState extends ConsumerState<EndTripScreen> {
                         ),
                         const SizedBox(height: 12),
                         DashboardPhotoCard(
-                          title: 'End Dashboard Photo (Optional)',
+                          title: 'Photo (Optional)',
                           photoPath: _endPhotoPath,
                           isCapturing: _isCapturingPhoto,
                           compact: true,
