@@ -69,7 +69,7 @@ class _ExportOptionsSheetState extends ConsumerState<ExportOptionsSheet> {
       if (!mounted) return;
       setState(() {
         _isExporting = false;
-        _errorMessage = 'ไม่สามารถสร้างไฟล์ .zip ได้: $error';
+        _errorMessage = 'Failed to create .zip file: $error';
       });
     }
   }
@@ -111,12 +111,12 @@ class _ExportOptionsSheetState extends ConsumerState<ExportOptionsSheet> {
                   Container(
                     padding: const EdgeInsets.all(10),
                     decoration: BoxDecoration(
-                      color: AppColors.secondarySurface,
+                      color: AppColors.primarySurface,
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: const Icon(
                       Icons.folder_zip_outlined,
-                      color: AppColors.secondary,
+                      color: AppColors.primaryButton,
                       size: 24,
                     ),
                   ),
@@ -126,12 +126,12 @@ class _ExportOptionsSheetState extends ConsumerState<ExportOptionsSheet> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'ส่งออกข้อมูลทริป (.zip)',
+                          'Export Trip Data (.zip)',
                           style: Theme.of(context).textTheme.titleLarge,
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          '${widget.trips.length} ทริป • $pointsText จุดข้อมูล 1 Hz',
+                          '${widget.trips.length} trips • $pointsText pts (1 Hz)',
                           style:
                               Theme.of(context).textTheme.bodyMedium?.copyWith(
                             fontFeatures: const [FontFeature.tabularFigures()],
@@ -156,9 +156,9 @@ class _ExportOptionsSheetState extends ConsumerState<ExportOptionsSheet> {
                   onChanged: (_isExporting || _photoCount == 0)
                       ? null
                       : (value) => setState(() => _includePhotos = value),
-                  activeThumbColor: AppColors.secondary,
+                  activeThumbColor: AppColors.primaryButton,
                   title: const Text(
-                    'รวมรูปถ่ายหน้าปัดในไฟล์ .zip',
+                    'Include dashboard photos',
                     style: TextStyle(
                       fontWeight: FontWeight.w600,
                       color: AppColors.textPrimary,
@@ -166,8 +166,8 @@ class _ExportOptionsSheetState extends ConsumerState<ExportOptionsSheet> {
                   ),
                   subtitle: Text(
                     _photoCount > 0
-                        ? 'มีรูปถ่าย $_photoCount รูป (ปิดเพื่อส่งเฉพาะ CSV ขนาดเล็กเหมาะสำหรับส่งทาง LINE)'
-                        : 'ไม่มีรูปถ่ายหน้าปัดในทริปที่เลือก (ส่งออกเฉพาะไฟล์ CSV)',
+                        ? '$_photoCount photos available (turn off for smaller CSV-only export)'
+                        : 'No dashboard photos attached (CSV-only export)',
                     style: const TextStyle(
                       fontSize: 12.5,
                       color: AppColors.textSecondary,
@@ -179,16 +179,16 @@ class _ExportOptionsSheetState extends ConsumerState<ExportOptionsSheet> {
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: AppColors.secondarySurface,
+                  color: AppColors.primarySurface,
                   borderRadius: BorderRadius.circular(10),
                   border: Border.all(
-                    color: AppColors.secondary.withValues(alpha: 0.35),
+                    color: AppColors.primary.withValues(alpha: 0.35),
                   ),
                 ),
                 child: Text(
                   _includePhotos && _photoCount > 0
-                      ? 'ภายในไฟล์: trips_summary.csv, telemetry/trip_<id>.csv และ photos/ ($_photoCount รูป)'
-                      : 'ภายในไฟล์: trips_summary.csv และ telemetry/trip_<id>.csv (เฉพาะ CSV พร้อมใช้งานใน Python/Pandas)',
+                      ? 'Includes: trips_summary.csv, telemetry/trip_<id>.csv & photos/ ($_photoCount photos)'
+                      : 'Includes: trips_summary.csv & telemetry/trip_<id>.csv (CSV-only, ready for Python/Pandas)',
                   style: const TextStyle(
                     fontSize: 12.5,
                     color: AppColors.textPrimary,
@@ -210,7 +210,7 @@ class _ExportOptionsSheetState extends ConsumerState<ExportOptionsSheet> {
               FilledButton.icon(
                 key: const ValueKey('export_confirm_button'),
                 style: FilledButton.styleFrom(
-                  backgroundColor: AppColors.secondary,
+                  backgroundColor: AppColors.primaryButton,
                   minimumSize: const Size(0, 54),
                 ),
                 onPressed: _isExporting ? null : _startExport,
@@ -226,14 +226,14 @@ class _ExportOptionsSheetState extends ConsumerState<ExportOptionsSheet> {
                     : const Icon(Icons.share_rounded),
                 label: Text(
                   _isExporting
-                      ? 'กำลังบีบอัดไฟล์ .zip...'
-                      : 'สร้างและแชร์ไฟล์ .zip',
+                      ? 'Compressing .zip...'
+                      : 'Create & Share .zip',
                 ),
               ),
               const SizedBox(height: 8),
               OutlinedButton(
                 onPressed: _isExporting ? null : () => Navigator.pop(context),
-                child: const Text('ยกเลิก'),
+                child: const Text('Cancel'),
               ),
             ],
           ),

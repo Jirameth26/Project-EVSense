@@ -58,7 +58,7 @@ class RecordingHudScreen extends ConsumerWidget {
     return WithForegroundTask(
       child: ResponsiveScaffold(
         appBar: AppBar(
-          title: const Text('กำลังบันทึกทริป'),
+          title: const Text('Recording Trip'),
           actions: [
             if (state.isRecording)
               const Padding(
@@ -95,7 +95,7 @@ class RecordingHudScreen extends ConsumerWidget {
                       SizedBox(width: 10),
                       Expanded(
                         child: Text(
-                          'ถึงที่หมายแล้วหรือยัง? รถหยุดนิ่งต่อเนื่องเกิน 10 นาที กดค้างปุ่มด้านล่างเพื่อปิดทริป',
+                          'Arrived? Vehicle has been idle for over 10 min. Hold the button below to finish the trip.',
                           style: TextStyle(
                             color: AppColors.textPrimary,
                             fontWeight: FontWeight.w600,
@@ -117,13 +117,13 @@ class RecordingHudScreen extends ConsumerWidget {
                 children: [
                   StatusBadge(
                     label:
-                        'ผู้ขับ: ${profileState.displayLabelForDriverId(trip.driverId)}',
+                        'Driver: ${profileState.displayLabelForDriverId(trip.driverId)}',
                     tone: StatusTone.neutral,
                     icon: Icons.person_outline_rounded,
                   ),
                   StatusBadge(
                     label:
-                        'เริ่ม ${NumberFormatUtils.formatSoc(trip.startSoc)} • ${NumberFormatUtils.formatOdo(trip.startOdoKm)}',
+                        'Start ${NumberFormatUtils.formatSoc(trip.startSoc)} • ${NumberFormatUtils.formatOdo(trip.startOdoKm)}',
                     tone: StatusTone.info,
                     icon: Icons.battery_charging_full_rounded,
                   ),
@@ -142,9 +142,9 @@ class RecordingHudScreen extends ConsumerWidget {
               HoldToConfirmButton(
                 key: const ValueKey('hud_hold_stop_button'),
                 label: isStopping
-                    ? 'กำลังบันทึกข้อมูลชุดสุดท้าย...'
-                    : 'หยุดบันทึกและปิดทริป',
-                subtitle: 'กดค้างไว้ 2 วินาที เพื่อหยุดบันทึก',
+                    ? 'Saving final telemetry...'
+                    : 'Stop & Finish Trip',
+                subtitle: 'Hold 2s to stop recording',
                 icon: Icons.stop_circle_rounded,
                 backgroundColor: const Color(0xFFDC2626),
                 foregroundColor: Colors.white,
@@ -154,8 +154,8 @@ class RecordingHudScreen extends ConsumerWidget {
               const SizedBox(height: 10),
               HoldToConfirmButton(
                 key: const ValueKey('hud_hold_abort_button'),
-                label: 'ยกเลิกทริป',
-                subtitle: 'กดค้างไว้ 2 วินาที เพื่อยกเลิกทริปนี้',
+                label: 'Abort Trip',
+                subtitle: 'Hold 2s to discard this trip',
                 icon: Icons.cancel_outlined,
                 backgroundColor: const Color(0xFFDC2626),
                 outlined: true,
@@ -170,19 +170,19 @@ class RecordingHudScreen extends ConsumerWidget {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       Text(
-                        'ยังไม่มีทริปที่กำลังบันทึกในขณะนี้',
+                        'No active trip recording',
                         style: Theme.of(context).textTheme.titleMedium,
                       ),
                       const SizedBox(height: 6),
                       Text(
-                        'กรุณากลับไปหน้าแรกเพื่อกรอกค่าหน้าปัดและกดเริ่มบันทึกทริป',
+                        'Return home to enter dashboard readings and start a trip.',
                         style: Theme.of(context).textTheme.bodyMedium,
                       ),
                       const SizedBox(height: 12),
                       OutlinedButton.icon(
                         onPressed: () => context.go('/'),
                         icon: const Icon(Icons.home_outlined),
-                        label: const Text('กลับหน้าแรก'),
+                        label: const Text('Back to Home'),
                       ),
                     ],
                   ),
@@ -213,19 +213,19 @@ class _GpsStatusHeader extends StatelessWidget {
         AppColors.primaryDark,
         AppColors.primarySurface,
         Icons.gps_fixed_rounded,
-        'GPS พร้อม (${state.accuracyM?.toStringAsFixed(0) ?? '-'} ม.)',
+        'GPS Ready (±${state.accuracyM?.toStringAsFixed(0) ?? '-'} m)',
       ),
       GpsProviderStatus.lowAccuracy => (
         AppColors.warningDark,
         AppColors.warningSurface,
         Icons.gps_not_fixed_rounded,
-        'GPS LOW_ACCURACY (${state.accuracyM?.toStringAsFixed(0) ?? '-'} ม.)',
+        'GPS Low Accuracy (±${state.accuracyM?.toStringAsFixed(0) ?? '-'} m)',
       ),
       _ => (
         AppColors.dangerDark,
         AppColors.dangerSurface,
         Icons.gps_off_rounded,
-        'กำลังรอสัญญาณ GPS (NO_FIX)',
+        'Waiting for GPS (NO_FIX)',
       ),
     };
 
@@ -276,7 +276,7 @@ class _PrimaryHeroMetricCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'ระยะทาง GPS สะสม',
+              'GPS Distance',
               style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                 fontSize: 13,
                 fontWeight: FontWeight.w600,
@@ -303,7 +303,7 @@ class _PrimaryHeroMetricCard extends StatelessWidget {
                   ),
                   const SizedBox(width: 6),
                   const Text(
-                    'กม.',
+                    'km',
                     style: TextStyle(
                       fontSize: 18,
                       fontWeight: FontWeight.w600,
@@ -327,7 +327,7 @@ class _PrimaryHeroMetricCard extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'เวลาที่ผ่านไป',
+                        'Elapsed Time',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: Theme.of(context).textTheme.bodyMedium?.copyWith(
@@ -400,16 +400,16 @@ class _LiveTelemetryGrid extends StatelessWidget {
               Expanded(
                 child: _SmallMetricCard(
                   icon: Icons.speed_rounded,
-                  label: 'ความเร็ว',
+                  label: 'Speed',
                   value: speedText,
-                  unit: 'กม./ชม.',
+                  unit: 'km/h',
                 ),
               ),
               const SizedBox(width: 12),
               Expanded(
                 child: _SmallMetricCard(
                   icon: Icons.vibration_rounded,
-                  label: 'แรงสั่นสะเทือน',
+                  label: 'Vibration',
                   value: accelText,
                   unit: 'Accel RMS (m/s²)',
                   valueColor: state.isGyroAvailable
@@ -450,9 +450,9 @@ class _LiveTelemetryGrid extends StatelessWidget {
               Expanded(
                 flex: 2,
                 child: _StatusItem(
-                  label: 'บันทึกข้อมูลแล้ว',
+                  label: 'Saved',
                   value:
-                      '${state.savedPointCount} จุด (+${state.pendingPointCount})',
+                      '${state.savedPointCount} pts (+${state.pendingPointCount})',
                   color: AppColors.textPrimary,
                 ),
               ),

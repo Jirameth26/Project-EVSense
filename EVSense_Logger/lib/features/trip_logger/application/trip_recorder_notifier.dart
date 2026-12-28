@@ -92,7 +92,7 @@ class TripRecorderNotifier extends Notifier<TripRecorderState> {
       }
     } catch (error) {
       state = state.copyWith(
-        errorMessage: 'ไม่สามารถตรวจสอบสถานะทริปค้างได้: $error',
+        errorMessage: 'Failed to check active trip: $error',
       );
     }
   }
@@ -167,7 +167,7 @@ class TripRecorderNotifier extends Notifier<TripRecorderState> {
         );
         state = state.copyWith(
           phase: TripRecorderPhase.idle,
-          errorMessage: 'ไม่สามารถเปิด Foreground Service ได้: ${result.error}',
+          errorMessage: 'Failed to start Foreground Service: ${result.error}',
         );
         return false;
       }
@@ -185,7 +185,7 @@ class TripRecorderNotifier extends Notifier<TripRecorderState> {
     } catch (error) {
       state = state.copyWith(
         phase: TripRecorderPhase.idle,
-        errorMessage: 'เริ่มบันทึกทริปไม่สำเร็จ: $error',
+        errorMessage: 'Failed to start trip: $error',
       );
       return false;
     }
@@ -235,7 +235,7 @@ class TripRecorderNotifier extends Notifier<TripRecorderState> {
         state = state.copyWith(
           phase: TripRecorderPhase.crashRecovered,
           errorMessage:
-              'ไม่สามารถกู้คืน Foreground Service ได้: ${result.error}',
+              'Failed to restore Foreground Service: ${result.error}',
         );
         return false;
       }
@@ -254,7 +254,7 @@ class TripRecorderNotifier extends Notifier<TripRecorderState> {
     } catch (error) {
       state = state.copyWith(
         phase: TripRecorderPhase.crashRecovered,
-        errorMessage: 'กู้คืนทริปไม่สำเร็จ: $error',
+        errorMessage: 'Failed to resume trip: $error',
       );
       return false;
     }
@@ -368,14 +368,14 @@ class TripRecorderNotifier extends Notifier<TripRecorderState> {
   Future<String?> _verifyLocationGuard() async {
     final serviceEnabled = await Geolocator.isLocationServiceEnabled();
     if (!serviceEnabled) {
-      return 'กรุณาเปิดบริการตำแหน่ง (GPS / Location) บนเครื่องก่อนเริ่มบันทึกทริป';
+      return 'Please turn on Location (GPS) before starting a trip.';
     }
 
     final permission = await Geolocator.checkPermission();
     final hasLocationPermission = permission == LocationPermission.always ||
         permission == LocationPermission.whileInUse;
     if (!hasLocationPermission) {
-      return 'ยังไม่ได้รับสิทธิ์ตำแหน่ง (Location) กรุณาอนุญาตสิทธิ์ก่อนเริ่มบันทึกทริปเพื่อป้องกันระบบหยุดทำงานบน Android 14+';
+      return 'Location permission is required before starting a trip (Android 14+).';
     }
     return null;
   }

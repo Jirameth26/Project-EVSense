@@ -10,8 +10,8 @@ void main() {
     test('strips trailing .0 on whole numbers and adds thousands separators', () {
       expect(NumberFormatUtils.formatSoc(80.0), '80%');
       expect(NumberFormatUtils.formatSoc(80.5), '80.5%');
-      expect(NumberFormatUtils.formatOdo(10000.0), '10,000 กม.');
-      expect(NumberFormatUtils.formatOdo(12450.5), '12,450.5 กม.');
+      expect(NumberFormatUtils.formatOdo(10000.0), '10,000 km');
+      expect(NumberFormatUtils.formatOdo(12450.5), '12,450.5 km');
       expect(NumberFormatUtils.formatPlain(8020.0), '8020');
       expect(NumberFormatUtils.formatPlain(8020.5), '8020.5');
     });

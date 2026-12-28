@@ -24,6 +24,6 @@ void main() {
   ) async {
     await tester.pumpWidget(const ProviderScope(child: EvSenseApp()));
     expect(find.text('EVSense Logger'), findsOneWidget);
-    expect(find.text('ข้อมูลหน้าปัดก่อนออกเดินทาง'), findsOneWidget);
+    expect(find.text('Pre-Trip Dashboard'), findsOneWidget);
   });
 }

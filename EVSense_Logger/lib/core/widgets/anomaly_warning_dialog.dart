@@ -50,7 +50,7 @@ class _TripAnomalyWarningDialog extends StatelessWidget {
           SizedBox(width: 8),
           Expanded(
             child: Text(
-              'ตรวจพบค่าผิดปกติ',
+              'Anomaly Detected',
               style: TextStyle(
                 color: AppColors.warning,
                 fontWeight: FontWeight.w700,
@@ -67,9 +67,9 @@ class _TripAnomalyWarningDialog extends StatelessWidget {
           children: [
             if (evaluation.isOdoGpsMismatch) ...[
               Text(
-                'ระยะทางจากเลขไมล์ (${NumberFormatUtils.formatOdo(evaluation.odoDistanceKm)}) '
-                'ต่างจากระยะ GPS (${NumberFormatUtils.formatCompact(evaluation.gpsDistanceKm ?? 0.0, maxDecimals: 1)} กม.) '
-                'มากผิดปกติ กรุณาตรวจสอบเลขไมล์อีกครั้ง',
+                'Odometer distance (${NumberFormatUtils.formatOdo(evaluation.odoDistanceKm)}) '
+                'differs significantly from GPS (${NumberFormatUtils.formatCompact(evaluation.gpsDistanceKm ?? 0.0, maxDecimals: 1)} km). '
+                'Please double-check your odometer reading.',
                 style: const TextStyle(
                   color: AppColors.textPrimary,
                   fontSize: 14,
@@ -80,9 +80,9 @@ class _TripAnomalyWarningDialog extends StatelessWidget {
             ],
             if (evaluation.isLowGpsPoints)
               Text(
-                'จำนวนจุด GPS ที่บันทึกได้มีเพียง ${evaluation.pointCount} จุด '
-                '(น้อยกว่า ${TripValidators.lowGpsPointsThreshold} จุด) '
-                'ข้อมูลเส้นทางอาจไม่สมบูรณ์',
+                'Only ${evaluation.pointCount} GPS points were recorded '
+                '(< ${TripValidators.lowGpsPointsThreshold} points). '
+                'Route telemetry may be incomplete.',
                 style: const TextStyle(
                   color: AppColors.textPrimary,
                   fontSize: 14,
@@ -100,7 +100,7 @@ class _TripAnomalyWarningDialog extends StatelessWidget {
             ),
             const SizedBox(height: 8),
             const Text(
-              'หากยืนยันบันทึก ทริปนี้จะถูกติดป้ายเตือนและไม่ถูกนับรวมในเป้าหมายทริปคุณภาพดี (VALID)',
+              'If saved, this trip will be flagged and excluded from the VALID trip target.',
               style: TextStyle(
                 color: AppColors.textSecondary,
                 fontSize: 12.5,
@@ -123,7 +123,7 @@ class _TripAnomalyWarningDialog extends StatelessWidget {
                 onPressed: () => Navigator.of(context).pop(false),
                 child: const FittedBox(
                   fit: BoxFit.scaleDown,
-                  child: Text('กลับไปแก้ไข', maxLines: 1),
+                  child: Text('Go Back', maxLines: 1),
                 ),
               ),
             ),
@@ -139,7 +139,7 @@ class _TripAnomalyWarningDialog extends StatelessWidget {
                 onPressed: () => Navigator.of(context).pop(true),
                 child: const FittedBox(
                   fit: BoxFit.scaleDown,
-                  child: Text('บันทึกอยู่ดี', maxLines: 1),
+                  child: Text('Save Anyway', maxLines: 1),
                 ),
               ),
             ),

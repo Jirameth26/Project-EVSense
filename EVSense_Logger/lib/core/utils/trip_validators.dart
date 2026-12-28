@@ -23,17 +23,17 @@ abstract final class TripValidators {
   /// Validates battery State of Charge (`0 <= soc <= 100`).
   static String? validateSoc(
     String? raw, {
-    String fieldLabel = '% แบตเตอรี่',
+    String fieldLabel = 'Battery %',
   }) {
     if (raw == null || raw.trim().isEmpty) {
-      return 'กรุณากรอก$fieldLabel';
+      return 'Please enter $fieldLabel';
     }
     final value = parseNumber(raw);
     if (value == null || !value.isFinite) {
-      return 'กรุณากรอกตัวเลขที่ถูกต้องสำหรับ$fieldLabel';
+      return 'Enter a valid number for $fieldLabel';
     }
     if (value < 0 || value > 100) {
-      return '$fieldLabelต้องอยู่ระหว่าง 0–100%';
+      return '$fieldLabel must be between 0–100%';
     }
     return null;
   }
@@ -41,14 +41,14 @@ abstract final class TripValidators {
   /// Validates starting odometer reading (`> 0`).
   static String? validateStartOdometer(String? raw) {
     if (raw == null || raw.trim().isEmpty) {
-      return 'กรุณากรอกเลขไมล์เริ่มต้น';
+      return 'Please enter start odometer';
     }
     final value = parseNumber(raw);
     if (value == null || !value.isFinite) {
-      return 'กรุณากรอกเลขไมล์เริ่มต้นเป็นตัวเลข';
+      return 'Enter a valid start odometer';
     }
     if (value <= 0) {
-      return 'เลขไมล์เริ่มต้นต้องมากกว่า 0 กม.';
+      return 'Start odometer must be > 0 km';
     }
     return null;
   }
@@ -62,17 +62,17 @@ abstract final class TripValidators {
     required double startOdoKm,
   }) {
     if (raw == null || raw.trim().isEmpty) {
-      return 'กรุณากรอกเลขไมล์ปลายทาง';
+      return 'Please enter end odometer';
     }
     final value = parseNumber(raw);
     if (value == null || !value.isFinite) {
-      return 'กรุณากรอกเลขไมล์ปลายทางเป็นตัวเลข';
+      return 'Enter a valid end odometer';
     }
     if (value <= 0) {
-      return 'เลขไมล์ปลายทางต้องมากกว่า 0 กม.';
+      return 'End odometer must be > 0 km';
     }
     if (value <= startOdoKm) {
-      return 'เลขไมล์ปลายทางต้องมากกว่าเลขไมล์เริ่มต้น (${startOdoKm.toStringAsFixed(1)} กม.)';
+      return 'End odometer must be > start (${startOdoKm.toStringAsFixed(1)} km)';
     }
     return null;
   }
@@ -84,10 +84,10 @@ abstract final class TripValidators {
     }
     final value = parseNumber(raw);
     if (value == null || !value.isFinite) {
-      return 'กรุณากรอกอัตราสิ้นเปลืองเป็นตัวเลข';
+      return 'Enter a valid consumption number';
     }
     if (value <= 0 || value > 100) {
-      return 'อัตราสิ้นเปลืองหน้าจอรถควรอยู่ระหว่าง 0.1–100 kWh/100km';
+      return 'Dashboard consumption must be 0.1–100 kWh/100km';
     }
     return null;
   }
@@ -149,34 +149,34 @@ abstract final class TripValidators {
     final warnings = <String>[];
     if (isChargedMidTrip) {
       warnings.add(
-        '% แบตปลายทาง (${NumberFormatUtils.formatSoc(endSoc)}) มากกว่าตอนเริ่ม (${NumberFormatUtils.formatSoc(startSoc)}) '
-        'หากมีการแวะชาร์จกลางทาง สามารถเลือกบันทึกเป็น CHARGED_MID_TRIP ได้',
+        'End battery (${NumberFormatUtils.formatSoc(endSoc)}) is higher than start (${NumberFormatUtils.formatSoc(startSoc)}). '
+        'If charged mid-trip, you can save as CHARGED_MID_TRIP.',
       );
     }
     if (isOdoGpsMismatch) {
       warnings.add(
-        'ระยะทางจากเลขไมล์ (${NumberFormatUtils.formatOdo(odoDistanceKm)}) '
-        'ต่างจากระยะ GPS (${NumberFormatUtils.formatCompact(gpsDistanceKm, maxDecimals: 1)} กม.) มากผิดปกติ '
-        '(จะติดป้าย ODO_GPS_MISMATCH)',
+        'Odometer distance (${NumberFormatUtils.formatOdo(odoDistanceKm)}) '
+        'differs significantly from GPS (${NumberFormatUtils.formatCompact(gpsDistanceKm, maxDecimals: 1)} km) '
+        '(flagged ODO_GPS_MISMATCH).',
       );
     }
     if (odoDistanceKm > 0 && odoDistanceKm < shortTripDistanceThresholdKm) {
       warnings.add(
-        'ระยะทาง ${NumberFormatUtils.formatOdo(odoDistanceKm)} สั้นกว่าเกณฑ์แนะนำ 15 กม. (จะติดป้าย SHORT_TRIP)',
+        'Distance ${NumberFormatUtils.formatOdo(odoDistanceKm)} is under 15 km (flagged SHORT_TRIP).',
       );
     } else if (startSoc == endSoc) {
       warnings.add(
-        '% แบตไม่เปลี่ยนแปลงระหว่างทริป (จะติดป้าย SHORT_TRIP)',
+        'Battery % did not change during the trip (flagged SHORT_TRIP).',
       );
     }
     if (hasGpsGap) {
       warnings.add(
-        'ตรวจพบสัญญาณ GPS ขาดหายต่อเนื่องเกิน 60 วินาที หรือจุด NO_FIX เกิน 10% (จะติดป้าย GPS_GAP)',
+        'GPS signal gap > 60s or NO_FIX > 10% detected (flagged GPS_GAP).',
       );
     }
     if (isLowGpsPoints) {
       warnings.add(
-        'จำนวนจุด GPS มีเพียง $pointCount จุด (น้อยกว่า $lowGpsPointsThreshold จุด) (จะติดป้าย LOW_GPS_POINTS)',
+        'Only $pointCount GPS points recorded (< $lowGpsPointsThreshold) (flagged LOW_GPS_POINTS).',
       );
     }
 

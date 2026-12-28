@@ -224,11 +224,11 @@ void main() {
       await tester.pumpAndSettle();
 
       // Initially shows D01, latest odometer hint, dynamic hintText, and clean subtitle.
-      expect(find.text('ผู้ขับ: D01'), findsOneWidget);
-      expect(find.text('กรอก % แบตและเลขไมล์จากหน้าจอรถ'), findsOneWidget);
-      expect(find.text('เลขไมล์ทริปล่าสุด: 12,475 กม.'), findsOneWidget);
+      expect(find.text('Driver: D01'), findsOneWidget);
+      expect(find.text('Enter battery % and odometer from dashboard'), findsOneWidget);
+      expect(find.text('Last trip odometer: 12,475 km'), findsOneWidget);
       expect(find.text('12475'), findsOneWidget);
-      expect(find.text('เริ่มบันทึกทริป'), findsOneWidget);
+      expect(find.text('Start Trip'), findsOneWidget);
 
       // Open driver sheet and edit D01's nickname.
       await tester.tap(find.byKey(const ValueKey('driver_selector_chip')));
@@ -250,7 +250,7 @@ void main() {
       await tester.tapAt(const Offset(10, 10));
       await tester.pumpAndSettle();
 
-      expect(find.text('ผู้ขับ: พ่อ'), findsOneWidget);
+      expect(find.text('Driver: พ่อ'), findsOneWidget);
     });
 
     testWidgets(
@@ -280,8 +280,8 @@ void main() {
         await tester.tap(startBtn);
         await tester.pumpAndSettle();
 
-        expect(find.text('กรุณากรอก% แบตเริ่มต้น'), findsOneWidget);
-        expect(find.text('กรุณากรอกเลขไมล์เริ่มต้น'), findsOneWidget);
+        expect(find.text('Please enter Start Battery %'), findsOneWidget);
+        expect(find.text('Please enter start odometer'), findsOneWidget);
 
         // Typing valid values must immediately clear both error messages.
         await tester.ensureVisible(
@@ -297,8 +297,8 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        expect(find.text('กรุณากรอก% แบตเริ่มต้น'), findsNothing);
-        expect(find.text('กรุณากรอกเลขไมล์เริ่มต้น'), findsNothing);
+        expect(find.text('Please enter Start Battery %'), findsNothing);
+        expect(find.text('Please enter start odometer'), findsNothing);
       },
     );
   });
@@ -321,7 +321,7 @@ void main() {
         await tester.pumpAndSettle();
 
         // Dynamic hints: 82 - 10 = 72, 12450 + 20 = 12470 (no commas, no .0).
-        expect(find.text('เช่น 72'), findsOneWidget);
+        expect(find.text('e.g. 72'), findsOneWidget);
         expect(find.text('12470'), findsOneWidget);
 
         // Tap Save with empty fields to trigger validation errors.
@@ -330,8 +330,8 @@ void main() {
         await tester.tap(saveBtn);
         await tester.pumpAndSettle();
 
-        expect(find.text('กรุณากรอก% แบตปลายทาง'), findsOneWidget);
-        expect(find.text('กรุณากรอกเลขไมล์ปลายทาง'), findsOneWidget);
+        expect(find.text('Please enter End Battery %'), findsOneWidget);
+        expect(find.text('Please enter end odometer'), findsOneWidget);
 
         // Typing valid values must immediately clear both error messages.
         await tester.ensureVisible(
@@ -347,8 +347,8 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        expect(find.text('กรุณากรอก% แบตปลายทาง'), findsNothing);
-        expect(find.text('กรุณากรอกเลขไมล์ปลายทาง'), findsNothing);
+        expect(find.text('Please enter End Battery %'), findsNothing);
+        expect(find.text('Please enter end odometer'), findsNothing);
 
         // Entering endOdo <= startOdo still shows the error immediately.
         await tester.enterText(
@@ -358,7 +358,7 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(
-          find.textContaining('เลขไมล์ปลายทางต้องมากกว่าเลขไมล์เริ่มต้น'),
+          find.textContaining('End odometer must be > start'),
           findsOneWidget,
         );
       },
@@ -384,8 +384,8 @@ void main() {
         await tester.pumpAndSettle();
 
         // Check formatted start reference & driver nickname.
-        expect(find.textContaining('ผู้ขับ: พ่อ'), findsOneWidget);
-        expect(find.text('เริ่มต้น: 82% • 12,450 กม.'), findsOneWidget);
+        expect(find.textContaining('Driver: พ่อ'), findsOneWidget);
+        expect(find.text('Start: 82% • 12,450 km'), findsOneWidget);
 
         // All 1-Tap Chips use unified Deep Emerald selection tone.
         expect(
@@ -515,7 +515,7 @@ void main() {
         await tester.pumpAndSettle();
 
         // Clamped SoC hint (5 - 10 -> 0) and Odo hint (10000 + 20 -> 10020).
-        expect(find.text('เช่น 0'), findsOneWidget);
+        expect(find.text('e.g. 0'), findsOneWidget);
         expect(find.text('10020'), findsOneWidget);
 
         // Persisted 3 categories are restored (unified Deep Emerald tone).
@@ -600,12 +600,12 @@ void main() {
           );
           await tester.pumpAndSettle();
 
-          expect(find.text('กำลังบันทึกทริป'), findsOneWidget);
+          expect(find.text('Recording Trip'), findsOneWidget);
           expect(find.text('REC'), findsOneWidget);
-          expect(find.text('ผู้ขับ: พ่อ'), findsOneWidget);
-          expect(find.text('เริ่ม 82% • 12,450 กม.'), findsOneWidget);
-          expect(find.text('แรงสั่นสะเทือน'), findsOneWidget);
-          expect(find.text('บันทึกข้อมูลแล้ว'), findsOneWidget);
+          expect(find.text('Driver: พ่อ'), findsOneWidget);
+          expect(find.text('Start 82% • 12,450 km'), findsOneWidget);
+          expect(find.text('Vibration'), findsOneWidget);
+          expect(find.text('Saved'), findsOneWidget);
           expect(find.text('01:01:05'), findsOneWidget);
           expect(
             find.byKey(const ValueKey('hud_hold_stop_button')),
@@ -702,7 +702,7 @@ void main() {
             ),
           );
           await tester.pumpAndSettle();
-          expect(find.text('บริบทการขับขี่ (1-Tap Chips)'), findsOneWidget);
+          expect(find.text('Driving Context (1-Tap Chips)'), findsOneWidget);
           expect(tester.takeException(), isNull);
         },
       );

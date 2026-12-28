@@ -109,7 +109,7 @@ class _HomePreTripScreenState extends ConsumerState<HomePreTripScreen>
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('ไม่สามารถถ่ายรูปหน้าปัดได้: $error')),
+        SnackBar(content: Text('Failed to capture dashboard photo: $error')),
       );
     } finally {
       if (mounted) {
@@ -231,7 +231,7 @@ class _HomePreTripScreenState extends ConsumerState<HomePreTripScreen>
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Text(
-                  'เลือกรุ่นรถ EV (Vehicle)',
+                  'Select EV Model',
                   style: Theme.of(sheetContext).textTheme.titleLarge,
                 ),
                 const SizedBox(height: 12),
@@ -252,7 +252,7 @@ class _HomePreTripScreenState extends ConsumerState<HomePreTripScreen>
                     ),
                     subtitle: Text(
                       '${vehicle.batteryKwh} kWh (${vehicle.batteryType ?? '-'}) • '
-                      '${vehicle.ratedRangeKm?.toStringAsFixed(0) ?? '-'} กม. (${vehicle.rangeStandard ?? '-'})',
+                      '${vehicle.ratedRangeKm?.toStringAsFixed(0) ?? '-'} km (${vehicle.rangeStandard ?? '-'})',
                     ),
                     onTap: () async {
                       await ref
@@ -290,12 +290,12 @@ class _HomePreTripScreenState extends ConsumerState<HomePreTripScreen>
         title: const Text('EVSense Logger'),
         actions: [
           IconButton(
-            tooltip: 'ประวัติทริป',
+            tooltip: 'Trip History',
             onPressed: () => context.push(AppRoutes.history),
             icon: const Icon(Icons.history_rounded),
           ),
           IconButton(
-            tooltip: 'ตรวจสิทธิ์ระบบและแบตเตอรี่',
+            tooltip: 'Permissions & Battery',
             onPressed: () => context.push(AppRoutes.permissions),
             icon: Icon(
               permissionState.allRequiredReady
@@ -354,8 +354,8 @@ class _HomePreTripScreenState extends ConsumerState<HomePreTripScreen>
           ),
           const SizedBox(height: 8),
           _ProfileSelectorRow(
-            driverLabel: 'ผู้ขับ: ${profileState.driverChipLabel}',
-            vehicleLabel: 'รถ: ${profileState.selectedVehicle.displayLabel}',
+            driverLabel: 'Driver: ${profileState.driverChipLabel}',
+            vehicleLabel: 'EV: ${profileState.selectedVehicle.displayLabel}',
             onTapDriver: _showDriverSelectorSheet,
             onTapVehicle: _showVehicleSelectorSheet,
           ),
@@ -375,14 +375,14 @@ class _HomePreTripScreenState extends ConsumerState<HomePreTripScreen>
                       fit: BoxFit.scaleDown,
                       alignment: Alignment.centerLeft,
                       child: Text(
-                        'ข้อมูลหน้าปัดก่อนออกเดินทาง',
+                        'Pre-Trip Dashboard',
                         maxLines: 1,
                         style: Theme.of(context).textTheme.titleLarge,
                       ),
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      'กรอก % แบตและเลขไมล์จากหน้าจอรถ',
+                      'Enter battery % and odometer from dashboard',
                       style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                         fontSize: 13,
                       ),
@@ -411,8 +411,8 @@ class _HomePreTripScreenState extends ConsumerState<HomePreTripScreen>
                               fontFeatures: [FontFeature.tabularFigures()],
                             ),
                             decoration: const InputDecoration(
-                              labelText: 'แบต (%)',
-                              hintText: 'เช่น 85',
+                              labelText: 'Battery (%)',
+                              hintText: 'e.g. 85',
                               isDense: true,
                               contentPadding: EdgeInsets.symmetric(
                                 horizontal: 10,
@@ -431,7 +431,7 @@ class _HomePreTripScreenState extends ConsumerState<HomePreTripScreen>
                             ),
                             validator: (value) => TripValidators.validateSoc(
                               value,
-                              fieldLabel: '% แบตเริ่มต้น',
+                              fieldLabel: 'Start Battery %',
                             ),
                           ),
                         ),
@@ -456,7 +456,7 @@ class _HomePreTripScreenState extends ConsumerState<HomePreTripScreen>
                               fontFeatures: [FontFeature.tabularFigures()],
                             ),
                             decoration: InputDecoration(
-                              labelText: 'เลขไมล์',
+                              labelText: 'Odometer',
                               hintText: latestOdo != null
                                   ? NumberFormatUtils.formatPlain(latestOdo)
                                   : '12272',
@@ -474,7 +474,7 @@ class _HomePreTripScreenState extends ConsumerState<HomePreTripScreen>
                                 minWidth: 34,
                                 minHeight: 34,
                               ),
-                              suffixText: 'กม.',
+                              suffixText: 'km',
                             ),
                             validator: TripValidators.validateStartOdometer,
                           ),
@@ -484,7 +484,7 @@ class _HomePreTripScreenState extends ConsumerState<HomePreTripScreen>
                     if (latestOdo != null) ...[
                       const SizedBox(height: 6),
                       Text(
-                        'เลขไมล์ทริปล่าสุด: ${NumberFormatUtils.formatOdo(latestOdo)}',
+                        'Last trip odometer: ${NumberFormatUtils.formatOdo(latestOdo)}',
                         key: const ValueKey('latest_odo_hint_text'),
                         style: const TextStyle(
                           fontSize: 12,
@@ -495,7 +495,7 @@ class _HomePreTripScreenState extends ConsumerState<HomePreTripScreen>
                     ],
                     const SizedBox(height: 12),
                     DashboardPhotoCard(
-                      title: 'รูปถ่ายหน้าปัด (ไม่บังคับ)',
+                      title: 'Dashboard Photo (Optional)',
                       photoPath: _startPhotoPath,
                       isCapturing: _isCapturingPhoto,
                       compact: true,
@@ -521,8 +521,8 @@ class _HomePreTripScreenState extends ConsumerState<HomePreTripScreen>
                           : const Icon(Icons.play_arrow_rounded, size: 26),
                       label: Text(
                         recorderState.phase == TripRecorderPhase.starting
-                            ? 'กำลังเปิดระบบบันทึก...'
-                            : 'เริ่มบันทึกทริป',
+                            ? 'Starting telemetry...'
+                            : 'Start Trip',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
@@ -573,9 +573,9 @@ class _PreTripHeader extends ConsumerWidget {
         AppColors.warning,
         'GPS ±${gpsState.accuracyM?.toStringAsFixed(0) ?? '-'}m',
       ),
-      GpsReadinessStatus.checking => (AppColors.warning, 'GPS กำลังค้นหา'),
-      GpsReadinessStatus.permissionRequired => (AppColors.danger, 'เปิดสิทธิ์ GPS'),
-      _ => (AppColors.danger, 'GPS ไม่พร้อม'),
+      GpsReadinessStatus.checking => (AppColors.warning, 'GPS Searching'),
+      GpsReadinessStatus.permissionRequired => (AppColors.danger, 'Enable GPS'),
+      _ => (AppColors.danger, 'GPS Unavailable'),
     };
 
     return Row(
@@ -596,8 +596,8 @@ class _PreTripHeader extends ConsumerWidget {
         const SizedBox(width: 8),
         Tooltip(
           message: isPermissionMissing
-              ? 'แตะเพื่อตั้งค่าสิทธิ์ตำแหน่ง'
-              : 'แตะเพื่อรีเฟรชสัญญาณ GPS',
+              ? 'Tap to configure location permission'
+              : 'Tap to refresh GPS signal',
           child: Container(
             decoration: BoxDecoration(
               color: AppColors.surface,
@@ -755,7 +755,7 @@ class _PermissionAlertCard extends StatelessWidget {
                 const SizedBox(width: 8),
                 Flexible(
                   child: Text(
-                    'ตั้งค่าสิทธิ์ระบบแล้ว $completedCount/4 ข้อ',
+                    'System setup: $completedCount/4 ready',
                     style: const TextStyle(
                       color: AppColors.textPrimary,
                       fontWeight: FontWeight.w700,
@@ -773,7 +773,7 @@ class _PermissionAlertCard extends StatelessWidget {
                 side: const BorderSide(color: AppColors.warning),
               ),
               icon: const Icon(Icons.tune_rounded, size: 18),
-              label: const Text('ตรวจสิทธิ์และแบตเตอรี่'),
+              label: const Text('Check Permissions'),
             ),
           ],
         ),
@@ -822,7 +822,7 @@ class _CrashRecoveryCard extends StatelessWidget {
                 SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    'พบทริปที่ยังบันทึกค้างอยู่ (Crash Recovery)',
+                    'Unfinished Trip Found (Crash Recovery)',
                     style: TextStyle(
                       color: AppColors.warning,
                       fontWeight: FontWeight.w700,
@@ -834,9 +834,9 @@ class _CrashRecoveryCard extends StatelessWidget {
             ),
             const SizedBox(height: 8),
             Text(
-              'รหัสทริป #$shortId • เริ่มที่ ${NumberFormatUtils.formatSoc(trip.startSoc)} / '
-              '${NumberFormatUtils.formatOdo(trip.startOdoKm)} • เก็บแล้ว $savedPoints จุด '
-              '(${gpsDistanceKm.toStringAsFixed(2)} กม.)',
+              'Trip #$shortId • Start ${NumberFormatUtils.formatSoc(trip.startSoc)} / '
+              '${NumberFormatUtils.formatOdo(trip.startOdoKm)} • $savedPoints pts '
+              '(${gpsDistanceKm.toStringAsFixed(1)} km)',
               style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                 color: AppColors.textPrimary,
                 fontFeatures: const [FontFeature.tabularFigures()],
@@ -850,19 +850,19 @@ class _CrashRecoveryCard extends StatelessWidget {
                 FilledButton.icon(
                   onPressed: onResume,
                   icon: const Icon(Icons.play_arrow_rounded),
-                  label: const Text('บันทึกต่อ'),
+                  label: const Text('Resume'),
                 ),
                 OutlinedButton.icon(
                   onPressed: onFinishEndTrip,
                   icon: const Icon(Icons.flag_outlined),
-                  label: const Text('ปิดทริปและกรอกค่าปลายทาง'),
+                  label: const Text('Finish & Enter End Values'),
                 ),
                 TextButton(
                   onPressed: onAbort,
                   style: TextButton.styleFrom(
                     foregroundColor: AppColors.danger,
                   ),
-                  child: const Text('ยกเลิกทริป'),
+                  child: const Text('Abort Trip'),
                 ),
               ],
             ),
@@ -911,14 +911,14 @@ class _ActiveRecordingBanner extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const Text(
-                  'กำลังบันทึกทริปในพื้นหลัง',
+                  'Recording trip in background',
                   style: TextStyle(
                     color: AppColors.primary,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
                 Text(
-                  '$timeStr • ${gpsDistanceKm.toStringAsFixed(2)} กม. • $pointCount จุด',
+                  '$timeStr • ${gpsDistanceKm.toStringAsFixed(1)} km • $pointCount pts',
                   style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                     color: AppColors.textPrimary,
                     fontFeatures: const [FontFeature.tabularFigures()],
@@ -929,7 +929,7 @@ class _ActiveRecordingBanner extends StatelessWidget {
             FilledButton.icon(
               onPressed: onOpenHud,
               icon: const Icon(Icons.speed_rounded),
-              label: const Text('เปิดหน้า HUD'),
+              label: const Text('Open HUD'),
             ),
           ],
         ),
@@ -1007,27 +1007,27 @@ class _RenameDriverDialogState extends State<_RenameDriverDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: Text('ตั้งชื่อเล่นผู้ขับ (${widget.driver.driverId})'),
+      title: Text('Edit Driver Nickname (${widget.driver.driverId})'),
       content: TextField(
         key: const ValueKey('rename_driver_field'),
         controller: _controller,
         autofocus: true,
         textInputAction: TextInputAction.done,
         decoration: const InputDecoration(
-          labelText: 'ชื่อเล่นที่แสดงบนหน้าจอ',
-          hintText: 'เช่น พ่อ, แม่, จุ้ย',
+          labelText: 'Display Nickname',
+          hintText: 'e.g. Dad, Mom, Alex',
         ),
         onSubmitted: (value) => Navigator.of(context).pop(value),
       ),
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text('ยกเลิก'),
+          child: const Text('Cancel'),
         ),
         FilledButton(
           key: const ValueKey('save_driver_nickname_button'),
           onPressed: () => Navigator.of(context).pop(_controller.text),
-          child: const Text('บันทึกชื่อเล่น'),
+          child: const Text('Save'),
         ),
       ],
     );
@@ -1090,12 +1090,12 @@ class _DriverSelectorSheetState extends ConsumerState<_DriverSelectorSheet> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              'จัดการผู้ขับขี่',
+              'Manage Drivers',
               style: Theme.of(context).textTheme.titleLarge,
             ),
             const SizedBox(height: 4),
             Text(
-              'แตะชื่อเพื่อสลับผู้ขับ หรือแตะไอคอนดินสอเพื่อตั้งชื่อเล่น (รหัส D01, D02 จะถูกเก็บไว้ในฐานข้อมูลเหมือนเดิม)',
+              'Tap a driver to switch, or tap the pencil icon to set a nickname (IDs D01, D02 are preserved in SQLite).',
               style: Theme.of(context).textTheme.bodyMedium
                   ?.copyWith(fontSize: 13),
             ),
@@ -1117,13 +1117,13 @@ class _DriverSelectorSheetState extends ConsumerState<_DriverSelectorSheet> {
                 ),
                 subtitle: Text(
                   driver.hasCustomNickname
-                      ? 'รหัส ${driver.driverId}'
-                      : 'รหัส ${driver.driverId} • แตะดินสอเพื่อตั้งชื่อเล่น',
+                      ? 'ID ${driver.driverId}'
+                      : 'ID ${driver.driverId} • Tap pencil to set nickname',
                   style: const TextStyle(fontSize: 12.5),
                 ),
                 trailing: IconButton(
                   key: ValueKey('edit_driver_${driver.driverId}'),
-                  tooltip: 'แก้ไขชื่อเล่น ${driver.driverId}',
+                  tooltip: 'Edit nickname ${driver.driverId}',
                   onPressed: () => widget.onRenameDriver(driver),
                   icon: const Icon(
                     Icons.edit_outlined,
@@ -1139,7 +1139,7 @@ class _DriverSelectorSheetState extends ConsumerState<_DriverSelectorSheet> {
               ),
             const Divider(height: 24),
             Text(
-              'เพิ่มผู้ขับขี่ใหม่',
+              'Add New Driver',
               style: Theme.of(context).textTheme.titleMedium,
             ),
             const SizedBox(height: 10),
@@ -1151,7 +1151,7 @@ class _DriverSelectorSheetState extends ConsumerState<_DriverSelectorSheet> {
                     controller: _idController,
                     textCapitalization: TextCapitalization.characters,
                     decoration: const InputDecoration(
-                      labelText: 'รหัส',
+                      labelText: 'ID',
                       hintText: 'D02',
                     ),
                   ),
@@ -1161,8 +1161,8 @@ class _DriverSelectorSheetState extends ConsumerState<_DriverSelectorSheet> {
                   child: TextField(
                     controller: _nameController,
                     decoration: const InputDecoration(
-                      labelText: 'ชื่อเล่น',
-                      hintText: 'เช่น พ่อ, แม่',
+                      labelText: 'Nickname',
+                      hintText: 'e.g. Dad, Mom',
                     ),
                   ),
                 ),
@@ -1180,7 +1180,7 @@ class _DriverSelectorSheetState extends ConsumerState<_DriverSelectorSheet> {
                 if (context.mounted) Navigator.pop(context);
               },
               icon: const Icon(Icons.person_add_alt_1_rounded),
-              label: const Text('เพิ่มและเลือกผู้ขับนี้'),
+              label: const Text('Add & Select Driver'),
             ),
           ],
         ),

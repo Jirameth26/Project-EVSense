@@ -475,22 +475,22 @@ class TelemetryTaskHandler extends TaskHandler {
 
     if (idleJustTriggered) {
       await FlutterForegroundTask.updateService(
-        notificationTitle: 'ถึงที่หมายแล้วหรือยัง? แตะเพื่อปิดทริป',
+        notificationTitle: 'Arrived? Tap to finish trip',
         notificationText:
-            'รถหยุดนิ่งเกิน 10 นาที • ${_gpsDistanceKm.toStringAsFixed(1)} กม. • $elapsedMinutes นาที',
+            'Vehicle idle > 10 min • ${_gpsDistanceKm.toStringAsFixed(1)} km • $elapsedMinutes min',
       );
     } else if (_tickCounter % _batchFlushSeconds == 0) {
       if (_idleDetector.isIdleAlertActive) {
         await FlutterForegroundTask.updateService(
-          notificationTitle: 'ถึงที่หมายแล้วหรือยัง? แตะเพื่อปิดทริป',
+          notificationTitle: 'Arrived? Tap to finish trip',
           notificationText:
-              'รถหยุดนิ่งต่อเนื่อง • ${_gpsDistanceKm.toStringAsFixed(1)} กม. • $elapsedMinutes นาที',
+              'Vehicle still idle • ${_gpsDistanceKm.toStringAsFixed(1)} km • $elapsedMinutes min',
         );
       } else {
         await FlutterForegroundTask.updateService(
-          notificationTitle: 'EVSense กำลังบันทึกทริป',
+          notificationTitle: 'EVSense Recording Trip',
           notificationText:
-              '${_gpsDistanceKm.toStringAsFixed(1)} กม. • $elapsedMinutes นาที • $totalPoints จุด',
+              '${_gpsDistanceKm.toStringAsFixed(1)} km • $elapsedMinutes min • $totalPoints pts',
         );
       }
       debugPrint(

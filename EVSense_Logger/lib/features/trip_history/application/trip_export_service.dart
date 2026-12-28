@@ -373,7 +373,7 @@ class TripExportService {
     final completedTrips =
         trips.where((t) => t.status == 'COMPLETED').toList();
     if (completedTrips.isEmpty) {
-      throw ArgumentError('ต้องเลือกอย่างน้อย 1 ทริปที่บันทึกเสร็จสมบูรณ์สำหรับส่งออก');
+      throw ArgumentError('Select at least 1 completed trip to export');
     }
 
     final drivers = await driverRepository.getAll();
@@ -437,10 +437,10 @@ class TripExportService {
     final tripCount = exportedTrips.length;
     final shareResult = await _shareXFiles(
       [XFile(built.file.path, mimeType: 'application/zip')],
-      subject: 'EVSense Logger Export ($tripCount ทริป)',
+      subject: 'EVSense Logger Export ($tripCount trips)',
       text: includePhotos && built.includedPhotoCount > 0
-          ? 'ส่งออกข้อมูล EVSense $tripCount ทริป (CSV + รูปถ่าย ${built.includedPhotoCount} รูป)'
-          : 'ส่งออกข้อมูล EVSense $tripCount ทริป (เฉพาะ CSV)',
+          ? 'EVSense export: $tripCount trips (CSV + ${built.includedPhotoCount} photos)'
+          : 'EVSense export: $tripCount trips (CSV only)',
     );
 
     final tripIds = exportedTrips.map((t) => t.tripId).toList();

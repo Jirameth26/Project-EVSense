@@ -162,12 +162,12 @@ class PermissionGuardNotifier extends Notifier<PermissionGuardState> {
     if (result.isPermanentlyDenied) {
       state = state.copyWith(
         statusMessage:
-            'สิทธิ์ตำแหน่งถูกปฏิเสธถาวร กรุณาเปิดในหน้าตั้งค่าแอป',
+            'Location permission permanently denied. Enable it in App Settings.',
       );
       await openAppSettings();
     } else if (!result.isGranted) {
       state = state.copyWith(
-        statusMessage: 'กรุณาอนุญาตสิทธิ์ตำแหน่ง (ขณะใช้แอป) ก่อนทำขั้นถัดไป',
+        statusMessage: 'Please allow Location (While Using App) first.',
       );
     }
     await refreshStatus();
@@ -178,7 +178,7 @@ class PermissionGuardNotifier extends Notifier<PermissionGuardState> {
   Future<void> requestLocationAlways() async {
     if (!state.locationWhenInUseGranted) {
       state = state.copyWith(
-        statusMessage: 'กรุณาอนุญาตขั้นที่ 1 (ขณะใช้แอป) ให้ผ่านก่อน',
+        statusMessage: 'Please complete Step 1 (While Using App) first.',
       );
       return;
     }
@@ -187,7 +187,7 @@ class PermissionGuardNotifier extends Notifier<PermissionGuardState> {
     if (!result.isGranted) {
       state = state.copyWith(
         statusMessage:
-            'บน Android 11+ กรุณาเลือก "อนุญาตตลอดเวลา (Allow all the time)" ในหน้าตั้งค่าสิทธิ์ตำแหน่ง',
+            'On Android 11+, select "Allow all the time" in Location Settings.',
       );
       if (result.isPermanentlyDenied) {
         await openAppSettings();
@@ -200,7 +200,7 @@ class PermissionGuardNotifier extends Notifier<PermissionGuardState> {
     if (!state.requiresRuntimeNotification && state.androidSdkInt != null) {
       state = state.copyWith(
         notificationGranted: true,
-        statusMessage: 'Android รุ่นนี้เปิดสิทธิ์แจ้งเตือนให้อัตโนมัติแล้ว',
+        statusMessage: 'Notifications are enabled automatically on this Android version.',
       );
       return;
     }
@@ -209,7 +209,7 @@ class PermissionGuardNotifier extends Notifier<PermissionGuardState> {
     if (result != NotificationPermission.granted) {
       state = state.copyWith(
         statusMessage:
-            'กรุณาเปิดสิทธิ์แจ้งเตือนเพื่อให้แสดงสถานะบันทึกทริปตลอดเวลา',
+            'Please allow notifications to show active trip recording status.',
       );
     }
     await refreshStatus();
@@ -229,7 +229,7 @@ class PermissionGuardNotifier extends Notifier<PermissionGuardState> {
     if (result.isPermanentlyDenied) {
       state = state.copyWith(
         statusMessage:
-            'สิทธิ์กล้องถูกปิดไว้ กรุณาเปิดในหน้าตั้งค่าแอป (หากต้องการถ่ายรูปหน้าปัด)',
+            'Camera permission denied. Enable it in App Settings to capture dashboard photos.',
       );
       await openAppSettings();
     }

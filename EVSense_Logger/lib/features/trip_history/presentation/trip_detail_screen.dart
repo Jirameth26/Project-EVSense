@@ -233,7 +233,7 @@ class _TripDetailScreenState extends ConsumerState<TripDetailScreen> {
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('ไม่สามารถถ่ายรูปหน้าปัดได้: $error')),
+        SnackBar(content: Text('Failed to capture dashboard photo: $error')),
       );
     } finally {
       if (mounted) {
@@ -338,9 +338,9 @@ class _TripDetailScreenState extends ConsumerState<TripDetailScreen> {
     if (evaluation.isChargedMidTrip && !allowChargedMidTrip) {
       setState(() {
         _hardErrorBanner =
-            '% แบตปลายทาง (${NumberFormatUtils.formatSoc(endSoc)}) มากกว่าตอนเริ่ม '
-            '(${NumberFormatUtils.formatSoc(startSoc)}) กรุณาตรวจสอบตัวเลข '
-            'หรือเลือกปุ่ม "บันทึกเป็นทริปมีชาร์จแทรก (CHARGED_MID_TRIP)" ด้านล่าง';
+            'End battery (${NumberFormatUtils.formatSoc(endSoc)}) is higher than start '
+            '(${NumberFormatUtils.formatSoc(startSoc)}). Check the values '
+            'or choose "Save as CHARGED_MID_TRIP" below.';
       });
       return;
     }
@@ -406,8 +406,8 @@ class _TripDetailScreenState extends ConsumerState<TripDetailScreen> {
         SnackBar(
           content: Text(
             wasExported
-                ? 'บันทึกการแก้ไขแล้ว (${evaluation.qualityFlag}) • รีเซ็ตสถานะเป็นรอส่งออกใหม่'
-                : 'บันทึกการแก้ไขเรียบร้อยแล้ว (${evaluation.qualityFlag})',
+                ? 'Changes saved (${evaluation.qualityFlag}) • Export status reset to Pending'
+                : 'Changes saved (${evaluation.qualityFlag})',
           ),
         ),
       );
@@ -415,7 +415,7 @@ class _TripDetailScreenState extends ConsumerState<TripDetailScreen> {
       if (!mounted) return;
       setState(() {
         _isSaving = false;
-        _hardErrorBanner = 'ไม่สามารถบันทึกการแก้ไขได้: $error';
+        _hardErrorBanner = 'Failed to save changes: $error';
       });
     }
   }
@@ -429,8 +429,8 @@ class _TripDetailScreenState extends ConsumerState<TripDetailScreen> {
 
     if (!mounted) return;
     final message = result.wasMarkedExported
-        ? 'ส่งออกไฟล์ .zip ของทริปนี้เรียบร้อยแล้ว'
-        : 'สร้างไฟล์ .zip แล้ว (ยกเลิกการแชร์)';
+        ? 'Trip .zip exported'
+        : '.zip created (sharing cancelled)';
     ScaffoldMessenger.of(context)
         .showSnackBar(SnackBar(content: Text(message)));
   }
@@ -442,13 +442,13 @@ class _TripDetailScreenState extends ConsumerState<TripDetailScreen> {
 
     return ResponsiveScaffold(
       appBar: AppBar(
-        title: Text(_isEditing ? 'แก้ไขข้อมูลทริป' : 'รายละเอียดทริป'),
+        title: Text(_isEditing ? 'Edit Trip' : 'Trip Details'),
         actions: [
           if (!_isEditing && currentData != null) ...[
             if (currentData.trip.status == 'COMPLETED')
               IconButton(
                 key: const ValueKey('detail_export_icon_button'),
-                tooltip: 'ส่งออกทริปนี้ (.zip)',
+                tooltip: 'Export trip (.zip)',
                 onPressed: () => _exportSingleTrip(currentData.trip),
                 icon: const Icon(Icons.ios_share_rounded),
               ),
@@ -456,13 +456,13 @@ class _TripDetailScreenState extends ConsumerState<TripDetailScreen> {
               key: const ValueKey('detail_edit_button'),
               onPressed: () => _enterEditMode(currentData.trip),
               icon: const Icon(Icons.edit_outlined, size: 19),
-              label: const Text('แก้ไข'),
+              label: const Text('Edit'),
             ),
           ] else if (_isEditing)
             TextButton(
               key: const ValueKey('detail_cancel_edit_button'),
               onPressed: _isSaving ? null : _cancelEditMode,
-              child: const Text('ยกเลิก'),
+              child: const Text('Cancel'),
             ),
         ],
       ),
@@ -476,7 +476,7 @@ class _TripDetailScreenState extends ConsumerState<TripDetailScreen> {
           child: Padding(
             padding: const EdgeInsets.all(16),
             child: Text(
-              'ไม่สามารถโหลดรายละเอียดทริปได้: $error',
+              'Failed to load trip details: $error',
               style: const TextStyle(color: AppColors.danger),
             ),
           ),
@@ -486,7 +486,7 @@ class _TripDetailScreenState extends ConsumerState<TripDetailScreen> {
             return const Card(
               child: Padding(
                 padding: EdgeInsets.all(20),
-                child: Text('ไม่พบข้อมูลทริปนี้ในฐานข้อมูล'),
+                child: Text('Trip not found in database'),
               ),
             );
           }
@@ -516,11 +516,11 @@ class _TripDetailScreenState extends ConsumerState<TripDetailScreen> {
     final calcText = trip.calcKwh100km != null
         ? '${NumberFormatUtils.formatCompact(trip.calcKwh100km!, maxDecimals: 2)} kWh/100km'
         : (trip.qualityFlags.contains('CHARGED_MID_TRIP')
-              ? 'NULL (ชาร์จกลางทริป)'
+              ? 'NULL (Charged mid-trip)'
               : '—');
     final dashText = trip.dashKwh100km != null
         ? '${NumberFormatUtils.formatCompact(trip.dashKwh100km!, maxDecimals: 2)} kWh/100km'
-        : 'ไม่ได้กรอก';
+        : 'Not entered';
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -542,7 +542,7 @@ class _TripDetailScreenState extends ConsumerState<TripDetailScreen> {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  'ผู้ขับ: ${data.driverLabel} (${trip.driverId}) • ${data.vehicle.displayLabel}',
+                  'Driver: ${data.driverLabel} (${trip.driverId}) • ${data.vehicle.displayLabel}',
                   style: Theme.of(context).textTheme.bodyMedium,
                 ),
                 const SizedBox(height: 10),
@@ -561,14 +561,14 @@ class _TripDetailScreenState extends ConsumerState<TripDetailScreen> {
                       if (trip.isExported)
                         StatusBadge(
                           label: trip.exportedAtUtc != null
-                              ? 'ส่งออกแล้ว • ${_formatLocalDateTime(trip.exportedAtUtc!, trip.timezoneOffsetMin)}'
-                              : 'ส่งออกแล้ว',
+                              ? 'Exported • ${_formatLocalDateTime(trip.exportedAtUtc!, trip.timezoneOffsetMin)}'
+                              : 'Exported',
                           tone: StatusTone.info,
                           icon: Icons.check_circle_outline_rounded,
                         )
                       else
                         const StatusBadge(
-                          label: 'ยังไม่ส่งออก',
+                          label: 'Pending',
                           tone: StatusTone.warning,
                         ),
                     ],
@@ -586,47 +586,47 @@ class _TripDetailScreenState extends ConsumerState<TripDetailScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'ค่าหน้าปัดและพลังงาน',
+                  'Dashboard & Energy',
                   style: Theme.of(context).textTheme.titleLarge,
                 ),
                 const SizedBox(height: 12),
                 _DetailRow(
-                  label: '% แบตเริ่ม → ปลายทาง',
+                  label: 'Battery Start → End',
                   value:
                       '${NumberFormatUtils.formatSoc(trip.startSoc)} → '
                       '${trip.endSoc != null ? NumberFormatUtils.formatSoc(trip.endSoc!) : '—'} ($deltaSocText)',
                 ),
                 const Divider(height: 20),
                 _DetailRow(
-                  label: 'เลขไมล์เริ่ม → ปลายทาง',
+                  label: 'Odometer Start → End',
                   value:
                       '${NumberFormatUtils.formatOdo(trip.startOdoKm)} → '
                       '${trip.endOdoKm != null ? NumberFormatUtils.formatOdo(trip.endOdoKm!) : '—'}',
                 ),
                 const Divider(height: 20),
                 _DetailRow(
-                  label: 'ระยะทางจากเลขไมล์',
+                  label: 'Odometer Distance',
                   value: trip.odoDistanceKm != null
                       ? NumberFormatUtils.formatOdo(trip.odoDistanceKm!)
                       : '—',
                 ),
                 const Divider(height: 20),
                 _DetailRow(
-                  label: 'ระยะทางจาก GPS (เทียบเช็ก)',
+                  label: 'GPS Distance (Ref)',
                   value: trip.gpsDistanceKm != null
-                      ? '${NumberFormatUtils.formatCompact(trip.gpsDistanceKm!, maxDecimals: 2)} กม.'
+                      ? '${NumberFormatUtils.formatCompact(trip.gpsDistanceKm!, maxDecimals: 2)} km'
                       : '—',
                 ),
                 const Divider(height: 20),
                 _DetailRow(
-                  label: 'อัตราสิ้นเปลืองคำนวณ',
+                  label: 'Calculated Consumption',
                   value: calcText,
                   highlight: true,
                 ),
                 const Divider(height: 20),
-                _DetailRow(label: 'อัตราสิ้นเปลืองหน้าจอรถ', value: dashText),
+                _DetailRow(label: 'Dashboard Consumption', value: dashText),
                 const Divider(height: 20),
-                _DetailRow(label: 'ระยะเวลาบันทึก', value: durationText),
+                _DetailRow(label: 'Duration', value: durationText),
               ],
             ),
           ),
@@ -639,36 +639,36 @@ class _TripDetailScreenState extends ConsumerState<TripDetailScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'บริบทการขับขี่',
+                  'Driving Context',
                   style: Theme.of(context).textTheme.titleLarge,
                 ),
                 const SizedBox(height: 12),
                 _DetailRow(
-                  label: 'โหมดขับขี่',
+                  label: 'Drive Mode',
                   value: _driveModeLabel(trip.driveMode),
                 ),
                 const Divider(height: 20),
                 _DetailRow(
-                  label: 'ระบบปรับอากาศ (แอร์)',
+                  label: 'Air Conditioning',
                   value: _acSettingLabel(trip.acSetting),
                 ),
                 const Divider(height: 20),
                 _DetailRow(
-                  label: 'จำนวนผู้โดยสาร',
+                  label: 'Passengers',
                   value: trip.passengers != null
                       ? (trip.passengers! >= 5
-                            ? '5+ คน'
-                            : '${trip.passengers} คน')
+                            ? '5+ people'
+                            : '${trip.passengers}')
                       : '—',
                 ),
                 const Divider(height: 20),
                 _DetailRow(
-                  label: 'สภาพแวดล้อม',
+                  label: 'Conditions',
                   value: _environmentSummary(trip),
                 ),
                 if (trip.notes != null && trip.notes!.trim().isNotEmpty) ...[
                   const Divider(height: 20),
-                  _DetailRow(label: 'หมายเหตุ', value: trip.notes!.trim()),
+                  _DetailRow(label: 'Notes', value: trip.notes!.trim()),
                 ],
               ],
             ),
@@ -682,32 +682,32 @@ class _TripDetailScreenState extends ConsumerState<TripDetailScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'สถิติ GPS และเซ็นเซอร์',
+                  'GPS & Sensor Stats',
                   style: Theme.of(context).textTheme.titleLarge,
                 ),
                 const SizedBox(height: 12),
                 _DetailRow(
-                  label: 'จุดข้อมูล 1 Hz ทั้งหมด',
+                  label: 'Total 1 Hz Points',
                   value:
-                      '${NumberFormat('#,##0').format(stats.pointCount)} จุด',
+                      '${NumberFormat('#,##0').format(stats.pointCount)} pts',
                 ),
                 const Divider(height: 20),
                 _DetailRow(
-                  label: 'คุณภาพสัญญาณ GPS',
+                  label: 'GPS Signal Quality',
                   value:
-                      'OK ${stats.okCount} • คลาดเคลื่อน ${stats.lowAccuracyCount} • NO_FIX ${stats.noFixCount}',
+                      'OK ${stats.okCount} • Low Acc ${stats.lowAccuracyCount} • NO_FIX ${stats.noFixCount}',
                 ),
                 const Divider(height: 20),
                 _DetailRow(
-                  label: 'GPS ขาดหายเกิน 60 วินาที',
-                  value: stats.hasGpsGapOver60Sec ? 'พบช่วงขาดหาย' : 'ปกติ',
+                  label: 'GPS Gap > 60s',
+                  value: stats.hasGpsGapOver60Sec ? 'Gap detected' : 'Normal',
                 ),
                 const Divider(height: 20),
                 _DetailRow(
                   label: 'UserAccelerometer (RMS)',
                   value: stats.hasAccelerometerData
-                      ? 'มีข้อมูล (${NumberFormat('#,##0').format(stats.accelAvailableCount)} จุด)'
-                      : 'ไม่มีข้อมูล (Fallback NULL)',
+                      ? 'Available (${NumberFormat('#,##0').format(stats.accelAvailableCount)} pts)'
+                      : 'Unavailable (NULL)',
                 ),
               ],
             ),
@@ -721,12 +721,12 @@ class _TripDetailScreenState extends ConsumerState<TripDetailScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'รูปถ่ายหน้าปัดรถ',
+                  'Dashboard Photos',
                   style: Theme.of(context).textTheme.titleLarge,
                 ),
                 const SizedBox(height: 4),
                 const Text(
-                  'แตะที่รูปเพื่อขยายเต็มจอและซูมตรวจสอบตัวเลข',
+                  'Tap a photo to zoom and verify readings',
                   style: TextStyle(
                     fontSize: 12.5,
                     color: AppColors.textSecondary,
@@ -740,7 +740,7 @@ class _TripDetailScreenState extends ConsumerState<TripDetailScreen> {
                     );
                     final startThumb = _PhotoPreviewTile(
                       key: const ValueKey('detail_start_photo_tile'),
-                      title: 'หน้าปัดเริ่มต้น',
+                      title: 'Start Dashboard',
                       caption:
                           '${NumberFormatUtils.formatSoc(trip.startSoc)} • '
                           '${NumberFormatUtils.formatOdo(trip.startOdoKm)}',
@@ -748,7 +748,7 @@ class _TripDetailScreenState extends ConsumerState<TripDetailScreen> {
                     );
                     final endThumb = _PhotoPreviewTile(
                       key: const ValueKey('detail_end_photo_tile'),
-                      title: 'หน้าปัดปลายทาง',
+                      title: 'End Dashboard',
                       caption:
                           '${trip.endSoc != null ? NumberFormatUtils.formatSoc(trip.endSoc!) : '—'} • '
                           '${trip.endOdoKm != null ? NumberFormatUtils.formatOdo(trip.endOdoKm!) : '—'}',
@@ -788,7 +788,7 @@ class _TripDetailScreenState extends ConsumerState<TripDetailScreen> {
             ),
             onPressed: () => _exportSingleTrip(trip),
             icon: const Icon(Icons.folder_zip_outlined),
-            label: const Text('ส่งออกทริปนี้ (.zip)'),
+            label: const Text('Export Trip (.zip)'),
           ),
         ],
         const SizedBox(height: 10),
@@ -796,7 +796,7 @@ class _TripDetailScreenState extends ConsumerState<TripDetailScreen> {
           key: const ValueKey('detail_bottom_edit_button'),
           onPressed: () => _enterEditMode(trip),
           icon: const Icon(Icons.edit_outlined),
-          label: const Text('แก้ไขค่าหน้าปัดและบริบททริป'),
+          label: const Text('Edit Dashboard & Context'),
         ),
         const SizedBox(height: 16),
       ],
@@ -830,7 +830,7 @@ class _TripDetailScreenState extends ConsumerState<TripDetailScreen> {
                     SizedBox(width: 10),
                     Expanded(
                       child: Text(
-                        'ทริปนี้เคยส่งออกแล้ว หากบันทึกการแก้ไข ระบบจะรีเซ็ตสถานะเป็น "ยังไม่ส่งออก" เพื่อให้คุณส่งไฟล์ใหม่ได้',
+                        'This trip was already exported. Saving changes resets its status to Pending so you can re-export.',
                         style: TextStyle(
                           fontSize: 13,
                           color: AppColors.textPrimary,
@@ -850,7 +850,7 @@ class _TripDetailScreenState extends ConsumerState<TripDetailScreen> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Text(
-                    'แก้ไขค่าหน้าปัดเริ่ม–จบ',
+                    'Edit Start & End Readings',
                     style: Theme.of(context).textTheme.titleLarge,
                   ),
                   const SizedBox(height: 12),
@@ -876,7 +876,7 @@ class _TripDetailScreenState extends ConsumerState<TripDetailScreen> {
                           fontFeatures: [FontFeature.tabularFigures()],
                         ),
                         decoration: const InputDecoration(
-                          labelText: '% แบตเริ่มต้น *',
+                          labelText: 'Start Battery (%)',
                           prefixIcon: Icon(
                             Icons.battery_charging_full_rounded,
                             color: AppColors.primary,
@@ -885,7 +885,7 @@ class _TripDetailScreenState extends ConsumerState<TripDetailScreen> {
                         ),
                         validator: (value) => TripValidators.validateSoc(
                           value,
-                          fieldLabel: '% แบตเริ่มต้น',
+                          fieldLabel: 'Start Battery %',
                         ),
                       );
                       final endSocField = TextFormField(
@@ -905,7 +905,7 @@ class _TripDetailScreenState extends ConsumerState<TripDetailScreen> {
                           fontFeatures: [FontFeature.tabularFigures()],
                         ),
                         decoration: const InputDecoration(
-                          labelText: '% แบตปลายทาง *',
+                          labelText: 'End Battery (%)',
                           prefixIcon: Icon(
                             Icons.battery_std_rounded,
                             color: AppColors.primary,
@@ -914,7 +914,7 @@ class _TripDetailScreenState extends ConsumerState<TripDetailScreen> {
                         ),
                         validator: (value) => TripValidators.validateSoc(
                           value,
-                          fieldLabel: '% แบตปลายทาง',
+                          fieldLabel: 'End Battery %',
                         ),
                       );
 
@@ -960,12 +960,12 @@ class _TripDetailScreenState extends ConsumerState<TripDetailScreen> {
                           fontFeatures: [FontFeature.tabularFigures()],
                         ),
                         decoration: const InputDecoration(
-                          labelText: 'เลขไมล์เริ่มต้น *',
+                          labelText: 'Start Odometer',
                           prefixIcon: Icon(
                             Icons.speed_rounded,
                             color: AppColors.secondary,
                           ),
-                          suffixText: 'กม.',
+                          suffixText: 'km',
                         ),
                         validator: TripValidators.validateStartOdometer,
                       );
@@ -986,12 +986,12 @@ class _TripDetailScreenState extends ConsumerState<TripDetailScreen> {
                           fontFeatures: [FontFeature.tabularFigures()],
                         ),
                         decoration: const InputDecoration(
-                          labelText: 'เลขไมล์ปลายทาง *',
+                          labelText: 'End Odometer',
                           prefixIcon: Icon(
                             Icons.speed_rounded,
                             color: AppColors.secondary,
                           ),
-                          suffixText: 'กม.',
+                          suffixText: 'km',
                         ),
                         validator: (value) {
                           final startOdo =
@@ -1043,8 +1043,8 @@ class _TripDetailScreenState extends ConsumerState<TripDetailScreen> {
                       fontFeatures: [FontFeature.tabularFigures()],
                     ),
                     decoration: const InputDecoration(
-                      labelText: 'อัตราสิ้นเปลืองหน้าจอรถ (ไม่บังคับ)',
-                      hintText: 'เช่น 13.8',
+                      labelText: 'Dashboard kWh/100km',
+                      hintText: 'Optional',
                       prefixIcon: Icon(
                         Icons.electric_bolt_rounded,
                         color: AppColors.warning,
@@ -1092,14 +1092,14 @@ class _TripDetailScreenState extends ConsumerState<TripDetailScreen> {
                     fit: BoxFit.scaleDown,
                     alignment: Alignment.centerLeft,
                     child: Text(
-                      'บริบทการขับขี่ (1-Tap Chips)',
+                      'Driving Context (1-Tap Chips)',
                       maxLines: 1,
                       style: Theme.of(context).textTheme.titleLarge,
                     ),
                   ),
                   const SizedBox(height: 14),
                   Text(
-                    'โหมดขับขี่',
+                    'Drive Mode',
                     style: Theme.of(context).textTheme.labelLarge,
                   ),
                   const SizedBox(height: 8),
@@ -1144,7 +1144,7 @@ class _TripDetailScreenState extends ConsumerState<TripDetailScreen> {
                   ),
                   const SizedBox(height: 16),
                   Text(
-                    'ระบบปรับอากาศ (แอร์)',
+                    'Air Conditioning',
                     style: Theme.of(context).textTheme.labelLarge,
                   ),
                   const SizedBox(height: 8),
@@ -1153,7 +1153,7 @@ class _TripDetailScreenState extends ConsumerState<TripDetailScreen> {
                       Expanded(
                         child: StableChipTile(
                           key: const ValueKey('edit_chip_ac_OFF'),
-                          label: 'ปิดแอร์',
+                          label: 'A/C Off',
                           selected: _acSetting == 'OFF',
                           onTap: () => setState(() => _acSetting = 'OFF'),
                         ),
@@ -1162,7 +1162,7 @@ class _TripDetailScreenState extends ConsumerState<TripDetailScreen> {
                       Expanded(
                         child: StableChipTile(
                           key: const ValueKey('edit_chip_ac_COLD'),
-                          label: 'เย็นจัด (<22°C)',
+                          label: 'Cold (<22°C)',
                           selected: _acSetting == 'COLD',
                           onTap: () => setState(() => _acSetting = 'COLD'),
                         ),
@@ -1175,7 +1175,7 @@ class _TripDetailScreenState extends ConsumerState<TripDetailScreen> {
                       Expanded(
                         child: StableChipTile(
                           key: const ValueKey('edit_chip_ac_NORMAL'),
-                          label: 'ปกติ (22–24°C)',
+                          label: 'Normal (22–24°C)',
                           selected: _acSetting == 'NORMAL',
                           onTap: () => setState(() => _acSetting = 'NORMAL'),
                         ),
@@ -1184,7 +1184,7 @@ class _TripDetailScreenState extends ConsumerState<TripDetailScreen> {
                       Expanded(
                         child: StableChipTile(
                           key: const ValueKey('edit_chip_ac_ECO'),
-                          label: 'ประหยัด (25°C+)',
+                          label: 'Eco (25°C+)',
                           selected: _acSetting == 'ECO',
                           onTap: () => setState(() => _acSetting = 'ECO'),
                         ),
@@ -1193,7 +1193,7 @@ class _TripDetailScreenState extends ConsumerState<TripDetailScreen> {
                   ),
                   const SizedBox(height: 16),
                   Text(
-                    'จำนวนผู้โดยสาร (รวมคนขับ)',
+                    'Passengers (incl. driver)',
                     style: Theme.of(context).textTheme.labelLarge,
                   ),
                   const SizedBox(height: 8),
@@ -1215,7 +1215,7 @@ class _TripDetailScreenState extends ConsumerState<TripDetailScreen> {
                   ),
                   const SizedBox(height: 16),
                   Text(
-                    'สภาพแวดล้อม (เลือกได้หลายข้อ)',
+                    'Conditions (multi-select)',
                     style: Theme.of(context).textTheme.labelLarge,
                   ),
                   const SizedBox(height: 8),
@@ -1225,21 +1225,21 @@ class _TripDetailScreenState extends ConsumerState<TripDetailScreen> {
                     children: [
                       StableChipTile(
                         key: const ValueKey('edit_chip_env_NORMAL'),
-                        label: 'ปกติ',
+                        label: 'Normal',
                         selected: _isNormalEnvironment,
                         expandWidth: false,
                         onTap: _selectNormalEnvironment,
                       ),
                       StableChipTile(
                         key: const ValueKey('edit_chip_env_RAIN'),
-                        label: 'ฝนตก',
+                        label: 'Rain',
                         selected: _isRaining,
                         expandWidth: false,
                         onTap: () => setState(() => _isRaining = !_isRaining),
                       ),
                       StableChipTile(
                         key: const ValueKey('edit_chip_env_TRAFFIC'),
-                        label: 'รถติดหนัก',
+                        label: 'Heavy Traffic',
                         selected: _isHeavyTraffic,
                         expandWidth: false,
                         onTap: () =>
@@ -1247,14 +1247,14 @@ class _TripDetailScreenState extends ConsumerState<TripDetailScreen> {
                       ),
                       StableChipTile(
                         key: const ValueKey('edit_chip_env_HILLY'),
-                        label: 'ขึ้นเขา/สะพานชัน',
+                        label: 'Hilly / Bridges',
                         selected: _isHilly,
                         expandWidth: false,
                         onTap: () => setState(() => _isHilly = !_isHilly),
                       ),
                       StableChipTile(
                         key: const ValueKey('edit_chip_env_AUX'),
-                        label: 'เปิดโหลดไฟเสริม',
+                        label: 'Aux Load',
                         selected: _hasAuxLoad,
                         expandWidth: false,
                         onTap: () => setState(() => _hasAuxLoad = !_hasAuxLoad),
@@ -1268,8 +1268,8 @@ class _TripDetailScreenState extends ConsumerState<TripDetailScreen> {
                     enabled: !_isSaving,
                     maxLines: 2,
                     decoration: const InputDecoration(
-                      labelText: 'หมายเหตุสั้นๆ (ไม่บังคับ)',
-                      hintText: 'เช่น ขึ้นทางด่วนโทลล์เวย์ ลมแรง',
+                      labelText: 'Short Notes (Optional)',
+                      hintText: 'e.g. Expressway, strong headwind',
                     ),
                   ),
                 ],
@@ -1284,12 +1284,12 @@ class _TripDetailScreenState extends ConsumerState<TripDetailScreen> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Text(
-                    'รูปถ่ายหน้าปัดรถ',
+                    'Dashboard Photos',
                     style: Theme.of(context).textTheme.titleLarge,
                   ),
                   const SizedBox(height: 12),
                   DashboardPhotoCard(
-                    title: 'รูปถ่ายหน้าปัดเริ่มต้น (Optional)',
+                    title: 'Start Dashboard Photo (Optional)',
                     photoPath: _editStartPhotoPath,
                     isCapturing: _isCapturingStartPhoto,
                     onCapture: () => _capturePhoto(isStart: true),
@@ -1297,7 +1297,7 @@ class _TripDetailScreenState extends ConsumerState<TripDetailScreen> {
                   ),
                   const SizedBox(height: 12),
                   DashboardPhotoCard(
-                    title: 'รูปถ่ายหน้าปัดปลายทาง (Optional)',
+                    title: 'End Dashboard Photo (Optional)',
                     photoPath: _editEndPhotoPath,
                     isCapturing: _isCapturingEndPhoto,
                     onCapture: () => _capturePhoto(isStart: false),
@@ -1321,7 +1321,7 @@ class _TripDetailScreenState extends ConsumerState<TripDetailScreen> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     const Text(
-                      'ตรวจพบ % แบตปลายทางมากกว่าตอนเริ่มทริป',
+                      'End battery % is higher than start',
                       style: TextStyle(
                         color: AppColors.warning,
                         fontWeight: FontWeight.w700,
@@ -1330,7 +1330,7 @@ class _TripDetailScreenState extends ConsumerState<TripDetailScreen> {
                     ),
                     const SizedBox(height: 4),
                     const Text(
-                      'ระบบจะบันทึก calc_kwh_100km เป็น NULL และติดป้าย CHARGED_MID_TRIP',
+                      'calc_kwh_100km will be saved as NULL and flagged CHARGED_MID_TRIP.',
                       style: TextStyle(color: AppColors.textPrimary),
                     ),
                     const SizedBox(height: 12),
@@ -1344,7 +1344,7 @@ class _TripDetailScreenState extends ConsumerState<TripDetailScreen> {
                           : () => _saveEdits(data, allowChargedMidTrip: true),
                       icon: const Icon(Icons.ev_station_rounded),
                       label: const Text(
-                        'บันทึกเป็นทริปมีชาร์จแทรก (CHARGED_MID_TRIP)',
+                        'Save as CHARGED_MID_TRIP',
                       ),
                     ),
                   ],
@@ -1369,14 +1369,14 @@ class _TripDetailScreenState extends ConsumerState<TripDetailScreen> {
                     )
                   : const Icon(Icons.save_outlined),
               label: Text(
-                _isSaving ? 'กำลังบันทึกการแก้ไข...' : 'บันทึกการแก้ไข',
+                _isSaving ? 'Saving changes...' : 'Save Changes',
               ),
             ),
           ],
           const SizedBox(height: 10),
           OutlinedButton(
             onPressed: _isSaving ? null : _cancelEditMode,
-            child: const Text('ยกเลิกการแก้ไข'),
+            child: const Text('Cancel Editing'),
           ),
           const SizedBox(height: 16),
         ],
@@ -1497,7 +1497,7 @@ class _PhotoPreviewTile extends StatelessWidget {
                               file,
                               fit: BoxFit.cover,
                               errorBuilder: (context, error, stackTrace) =>
-                                  _missingPhotoBox('ไม่สามารถแสดงรูปได้'),
+                                  _missingPhotoBox('Unable to display photo'),
                             ),
                             Positioned(
                               right: 8,
@@ -1521,7 +1521,7 @@ class _PhotoPreviewTile extends StatelessWidget {
                                     ),
                                     SizedBox(width: 4),
                                     Text(
-                                      'ซูมดู',
+                                      'Zoom',
                                       style: TextStyle(
                                         color: Colors.white,
                                         fontSize: 11.5,
@@ -1534,14 +1534,14 @@ class _PhotoPreviewTile extends StatelessWidget {
                             ),
                           ],
                         )
-                      : _missingPhotoBox('แตะเพื่อดู (ไม่พบไฟล์ในเครื่อง)'),
+                      : _missingPhotoBox('Tap to inspect (file missing)'),
                 ),
               ),
             )
           else
             AspectRatio(
               aspectRatio: 16 / 9,
-              child: _missingPhotoBox('ไม่ได้ถ่ายรูป'),
+              child: _missingPhotoBox('No photo'),
             ),
         ],
       ),
@@ -1607,7 +1607,7 @@ class _EditEvaluationPreviewCard extends StatelessWidget {
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 const Text(
-                  'ผลคำนวณใหม่',
+                  'Updated Summary',
                   style: TextStyle(
                     fontWeight: FontWeight.w700,
                     color: AppColors.textPrimary,
@@ -1622,9 +1622,9 @@ class _EditEvaluationPreviewCard extends StatelessWidget {
             ),
             const SizedBox(height: 8),
             Text(
-              'ระยะทางไมล์: ${NumberFormatUtils.formatOdo(evaluation.odoDistanceKm)} • '
+              'Distance: ${NumberFormatUtils.formatOdo(evaluation.odoDistanceKm)} • '
               'ΔSoC: ${NumberFormatUtils.formatSoc(evaluation.deltaSoc)} • '
-              'คำนวณได้: ${evaluation.calcKwh100km != null ? '${NumberFormatUtils.formatCompact(evaluation.calcKwh100km!, maxDecimals: 2)} kWh/100km' : 'NULL'}',
+              'Calc: ${evaluation.calcKwh100km != null ? '${NumberFormatUtils.formatCompact(evaluation.calcKwh100km!, maxDecimals: 2)} kWh/100km' : 'NULL'}',
               style: const TextStyle(
                 color: AppColors.textPrimary,
                 fontWeight: FontWeight.w600,
@@ -1665,19 +1665,19 @@ String _driveModeLabel(String? mode) => switch (mode) {
 };
 
 String _acSettingLabel(String? ac) => switch (ac) {
-  'OFF' => 'ปิดแอร์',
-  'COLD' => 'เย็นจัด (<22°C)',
-  'NORMAL' => 'ปกติ (22–24°C)',
-  'ECO' => 'ประหยัด (25°C+)',
+  'OFF' => 'A/C Off',
+  'COLD' => 'Cold (<22°C)',
+  'NORMAL' => 'Normal (22–24°C)',
+  'ECO' => 'Eco (25°C+)',
   _ => '—',
 };
 
 String _environmentSummary(Trip trip) {
   final tags = <String>[
-    if (trip.isRaining) 'ฝนตก',
-    if (trip.isHeavyTraffic) 'รถติดหนัก',
-    if (trip.isHilly) 'ขึ้นเขา/สะพานชัน',
-    if (trip.hasAuxLoad) 'เปิดโหลดไฟเสริม',
+    if (trip.isRaining) 'Rain',
+    if (trip.isHeavyTraffic) 'Heavy Traffic',
+    if (trip.isHilly) 'Hilly / Bridges',
+    if (trip.hasAuxLoad) 'Aux Load',
   ];
-  return tags.isEmpty ? 'ปกติ' : tags.join(' • ');
+  return tags.isEmpty ? 'Normal' : tags.join(' • ');
 }

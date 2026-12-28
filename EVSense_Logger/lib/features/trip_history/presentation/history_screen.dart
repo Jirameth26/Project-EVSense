@@ -40,8 +40,8 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
     ref.read(tripHistoryProvider.notifier).exitSelectionMode();
 
     final message = result.wasMarkedExported
-        ? 'ส่งออก ${result.tripIds.length} ทริปเรียบร้อยแล้ว'
-        : 'สร้างไฟล์ .zip แล้ว (ยกเลิกการแชร์)';
+        ? 'Exported ${result.tripIds.length} trips'
+        : '.zip created (sharing cancelled)';
     ScaffoldMessenger.of(context)
         .showSnackBar(SnackBar(content: Text(message)));
   }
@@ -50,15 +50,15 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('ยืนยันการลบทริปถาวร'),
+        title: const Text('Delete Trip Permanently'),
         content: Text(
-          'ต้องการลบทริปวันที่ ${_formatLocalDateTime(trip)} (ผู้ขับ: $driverLabel) ใช่หรือไม่?\n\n'
-          'ระบบจะลบข้อมูลทริป พิกัด GPS/เซ็นเซอร์ทั้งหมด และรูปถ่ายหน้าปัดของทริปนี้ออกจากเครื่องอย่างถาวร',
+          'Delete trip on ${_formatLocalDateTime(trip)} (Driver: $driverLabel)?\n\n'
+          'This permanently deletes the trip, all GPS/sensor telemetry, and dashboard photos from this device.',
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('ยกเลิก'),
+            child: const Text('Cancel'),
           ),
           FilledButton(
             key: const ValueKey('confirm_delete_trip_button'),
@@ -67,7 +67,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
               minimumSize: const Size(0, 44),
             ),
             onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('ลบทริปถาวร'),
+            child: const Text('Delete'),
           ),
         ],
       ),
@@ -77,7 +77,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
     await ref.read(tripHistoryProvider.notifier).deleteTripWithPhotos(trip);
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('ลบทริปและไฟล์รูปภาพเรียบร้อยแล้ว')),
+      const SnackBar(content: Text('Trip and photos deleted')),
     );
   }
 
@@ -108,11 +108,11 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
           ? AppBar(
               leading: IconButton(
                 key: const ValueKey('exit_selection_mode_button'),
-                tooltip: 'ยกเลิกการเลือก',
+                tooltip: 'Cancel selection',
                 onPressed: notifier.exitSelectionMode,
                 icon: const Icon(Icons.close_rounded),
               ),
-              title: Text('เลือกแล้ว ${state.selectedTripIds.length} ทริป'),
+              title: Text('${state.selectedTripIds.length} selected'),
               actions: [
                 TextButton(
                   key: const ValueKey('select_all_visible_button'),
@@ -120,20 +120,20 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                       ? notifier.clearSelection
                       : notifier.selectAllVisible,
                   child: Text(
-                    allVisibleSelected ? 'ยกเลิกทั้งหมด' : 'เลือกทั้งหมด',
+                    allVisibleSelected ? 'Clear All' : 'Select All',
                   ),
                 ),
               ],
             )
           : AppBar(
-              title: const Text('ประวัติทริป'),
+              title: const Text('Trip History'),
               actions: [
                 if (state.completedTripCount > 0)
                   TextButton.icon(
                     key: const ValueKey('enter_selection_mode_button'),
                     onPressed: () => notifier.enterSelectionMode(),
                     icon: const Icon(Icons.checklist_rounded, size: 20),
-                    label: const Text('เลือกส่งออก'),
+                    label: const Text('Select'),
                   ),
               ],
             ),
@@ -149,7 +149,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                   children: [
                     OutlinedButton(
                       onPressed: notifier.exitSelectionMode,
-                      child: const Text('ยกเลิก'),
+                      child: const Text('Cancel'),
                     ),
                     const SizedBox(width: 10),
                     Expanded(
@@ -164,7 +164,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                             : () => _exportTrips(state.selectedTrips),
                         icon: const Icon(Icons.folder_zip_outlined),
                         label: Text(
-                          'ส่งออกที่เลือก (${state.selectedTrips.length} ทริป)',
+                          'Export Selected (${state.selectedTrips.length})',
                         ),
                       ),
                     ),
@@ -196,7 +196,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                 label: FittedBox(
                   fit: BoxFit.scaleDown,
                   child: Text(
-                    'ส่งออกทริปที่ยังไม่เคยส่ง ($unexportedCount ทริป)',
+                    'Export Pending Trips ($unexportedCount)',
                   ),
                 ),
               ),
@@ -207,7 +207,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                 Expanded(
                   child: StableChipTile(
                     key: const ValueKey('filter_chip_all'),
-                    label: 'ทั้งหมด',
+                    label: 'All',
                     selected: state.activeFilter == TripHistoryFilter.all,
                     compactHorizontalPadding: true,
                     minHeight: 42,
@@ -219,7 +219,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                 Expanded(
                   child: StableChipTile(
                     key: const ValueKey('filter_chip_unexported'),
-                    label: 'ยังไม่ส่งออก',
+                    label: 'Pending',
                     selected:
                         state.activeFilter == TripHistoryFilter.unexported,
                     compactHorizontalPadding: true,
@@ -233,7 +233,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                 Expanded(
                   child: StableChipTile(
                     key: const ValueKey('filter_chip_valid'),
-                    label: 'คุณภาพดี (VALID)',
+                    label: 'Valid',
                     selected: state.activeFilter == TripHistoryFilter.valid,
                     selectedBg: AppColors.primarySurface,
                     selectedFg: AppColors.primaryButton,
@@ -342,7 +342,7 @@ class _ProgressSummaryCard extends StatelessWidget {
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 Text(
-                  'เก็บแล้ว $validCount / ${HistoryScreen.targetValidTrips} ทริป (VALID)',
+                  'Collected $validCount / ${HistoryScreen.targetValidTrips} trips (VALID)',
                   style: const TextStyle(
                     fontWeight: FontWeight.w700,
                     fontSize: 14.5,
@@ -352,8 +352,8 @@ class _ProgressSummaryCard extends StatelessWidget {
                 ),
                 StatusBadge(
                   label: unexportedCount > 0
-                      ? 'รอส่ง $unexportedCount ทริป'
-                      : 'ส่งออกครบแล้ว',
+                      ? '$unexportedCount pending'
+                      : 'All exported',
                   tone: unexportedCount > 0
                       ? StatusTone.warning
                       : StatusTone.success,
@@ -387,7 +387,7 @@ class _ProgressSummaryCard extends StatelessWidget {
             ),
             const SizedBox(height: 6),
             Text(
-              'บันทึกเสร็จสมบูรณ์ทั้งหมด $totalCompleted ทริป',
+              '$totalCompleted completed trips total',
               style: const TextStyle(
                 fontSize: 12.5,
                 color: AppColors.textSecondary,
@@ -426,7 +426,7 @@ class _TripHistoryCard extends StatelessWidget {
     final distanceText = trip.odoDistanceKm != null
         ? NumberFormatUtils.formatOdo(trip.odoDistanceKm!)
         : (trip.gpsDistanceKm != null
-              ? '${NumberFormatUtils.formatCompact(trip.gpsDistanceKm!)} กม. (GPS)'
+              ? '${NumberFormatUtils.formatCompact(trip.gpsDistanceKm!)} km (GPS)'
               : '—');
 
     final deltaSoc = trip.deltaSoc;
@@ -440,7 +440,7 @@ class _TripHistoryCard extends StatelessWidget {
         ? '${NumberFormatUtils.formatCompact(trip.calcKwh100km!, maxDecimals: 2)} kWh/100km'
         : '—';
 
-    final pointsText = '${NumberFormat('#,##0').format(trip.pointCount)} จุด';
+    final pointsText = '${NumberFormat('#,##0').format(trip.pointCount)} pts';
     final hasPhotos =
         (trip.startPhotoPath?.isNotEmpty ?? false) ||
         (trip.endPhotoPath?.isNotEmpty ?? false);
@@ -541,7 +541,7 @@ class _TripHistoryCard extends StatelessWidget {
                         if (!isSelectionMode)
                           IconButton(
                             key: ValueKey('delete_trip_${trip.tripId}'),
-                            tooltip: 'ลบทริป',
+                            tooltip: 'Delete trip',
                             onPressed: onDelete,
                             icon: const Icon(
                               Icons.delete_outline_rounded,
@@ -563,14 +563,14 @@ class _TripHistoryCard extends StatelessWidget {
                                 children: [
                                   Expanded(
                                     child: _MetricCell(
-                                      label: 'ระยะทาง',
+                                      label: 'Distance',
                                       value: distanceText,
                                     ),
                                   ),
                                   const SizedBox(width: 8),
                                   Expanded(
                                     child: _MetricCell(
-                                      label: 'แบตที่ใช้',
+                                      label: 'Battery Used',
                                       value: deltaSocText,
                                     ),
                                   ),
@@ -581,14 +581,14 @@ class _TripHistoryCard extends StatelessWidget {
                                 children: [
                                   Expanded(
                                     child: _MetricCell(
-                                      label: 'อัตราสิ้นเปลือง',
+                                      label: 'Consumption',
                                       value: kwhText,
                                     ),
                                   ),
                                   const SizedBox(width: 8),
                                   Expanded(
                                     child: _MetricCell(
-                                      label: 'จุด GPS',
+                                      label: 'GPS Points',
                                       value: pointsText,
                                     ),
                                   ),
@@ -601,14 +601,14 @@ class _TripHistoryCard extends StatelessWidget {
                           children: [
                             Expanded(
                               child: _MetricCell(
-                                label: 'ระยะทาง',
+                                label: 'Distance',
                                 value: distanceText,
                               ),
                             ),
                             const SizedBox(width: 8),
                             Expanded(
                               child: _MetricCell(
-                                label: 'แบตที่ใช้',
+                                label: 'Battery Used',
                                 value: deltaSocText,
                               ),
                             ),
@@ -616,14 +616,14 @@ class _TripHistoryCard extends StatelessWidget {
                             Expanded(
                               flex: 2,
                               child: _MetricCell(
-                                label: 'อัตราสิ้นเปลือง',
+                                label: 'Consumption',
                                 value: kwhText,
                               ),
                             ),
                             const SizedBox(width: 8),
                             Expanded(
                               child: _MetricCell(
-                                label: 'จุด GPS',
+                                label: 'GPS Points',
                                 value: pointsText,
                               ),
                             ),
@@ -646,13 +646,13 @@ class _TripHistoryCard extends StatelessWidget {
                             StatusBadge(label: flag, tone: _qualityTone(flag)),
                           if (trip.isExported)
                             const StatusBadge(
-                              label: 'ส่งออกแล้ว',
+                              label: 'Exported',
                               tone: StatusTone.info,
                               icon: Icons.check_circle_outline_rounded,
                             )
                           else
                             const StatusBadge(
-                              label: 'ยังไม่ส่งออก',
+                              label: 'Pending',
                               tone: StatusTone.neutral,
                             ),
                         ],
@@ -734,14 +734,14 @@ class _EmptyHistoryCard extends StatelessWidget {
     final String subtitle;
 
     if (!hasAnyTrips) {
-      title = 'ยังไม่มีประวัติทริป';
-      subtitle = 'เมื่อคุณเริ่มและบันทึกจบทริป ข้อมูลทั้งหมดจะปรากฏที่หน้านี้';
+      title = 'No trips yet';
+      subtitle = 'Completed trips will appear here after you finish recording.';
     } else if (activeFilter == TripHistoryFilter.unexported) {
-      title = 'ส่งออกครบทุกทริปแล้ว';
-      subtitle = 'ไม่มีทริปที่รอการส่งออกในขณะนี้';
+      title = 'All trips exported';
+      subtitle = 'There are no pending trips waiting for export.';
     } else {
-      title = 'ไม่พบทริปที่ตรงกับตัวกรองนี้';
-      subtitle = 'ลองเปลี่ยนตัวกรองเพื่อดูประวัติทริปทั้งหมด';
+      title = 'No matching trips';
+      subtitle = 'Try changing the filter to view all trips.';
     }
 
     return Card(
@@ -773,7 +773,7 @@ class _EmptyHistoryCard extends StatelessWidget {
               OutlinedButton(
                 key: const ValueKey('reset_history_filter_button'),
                 onPressed: onResetFilter,
-                child: const Text('ดูทริปทั้งหมด'),
+                child: const Text('Show All Trips'),
               ),
             ],
           ],

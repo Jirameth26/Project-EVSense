@@ -119,7 +119,7 @@ class TripHistoryNotifier extends Notifier<TripHistoryState> {
     } catch (error) {
       state = state.copyWith(
         isLoading: false,
-        errorMessage: 'ไม่สามารถโหลดประวัติทริปได้: $error',
+        errorMessage: 'Failed to load trip history: $error',
       );
     }
   }

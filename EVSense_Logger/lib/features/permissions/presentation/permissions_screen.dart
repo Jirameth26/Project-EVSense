@@ -46,10 +46,10 @@ class _PermissionsScreenState extends ConsumerState<PermissionsScreen>
 
     return ResponsiveScaffold(
       appBar: AppBar(
-        title: const Text('ตรวจสิทธิ์ระบบและแบตเตอรี่'),
+        title: const Text('Permissions & Battery'),
         actions: [
           IconButton(
-            tooltip: 'รีเฟรชสถานะสิทธิ์',
+            tooltip: 'Refresh status',
             onPressed: state.isLoading ? null : notifier.refreshStatus,
             icon: const Icon(Icons.refresh_rounded),
           ),
@@ -93,72 +93,72 @@ class _PermissionsScreenState extends ConsumerState<PermissionsScreen>
           ],
           const SizedBox(height: 14),
           Text(
-            'ขั้นตอนตรวจสิทธิ์บังคับ (GPS พื้นหลัง)',
+            'Required Setup (Background GPS)',
             style: Theme.of(context).textTheme.titleMedium,
           ),
           const SizedBox(height: 8),
           _PermissionStepCard(
             stepNumber: '1',
-            title: 'ตำแหน่ง GPS — ขั้นที่ 1 (ขณะใช้แอป)',
-            description: 'ขอสิทธิ์เข้าถึงตำแหน่งความแม่นยำสูง (Fine Location) ก่อนเป็นอันดับแรก',
+            title: 'Location — Step 1 (While Using)',
+            description: 'Grant fine location access first while using the app.',
             granted: state.locationWhenInUseGranted,
-            buttonLabel: 'อนุญาตตำแหน่ง (ขณะใช้แอป)',
+            buttonLabel: 'Allow While Using App',
             onAction: notifier.requestLocationWhenInUse,
           ),
           const SizedBox(height: 10),
           _PermissionStepCard(
             stepNumber: '2',
-            title: 'ตำแหน่ง GPS — ขั้นที่ 2 (อนุญาตตลอดเวลา)',
-            description: 'จำเป็นเพื่อให้เก็บพิกัดต่อเนื่องเมื่อล็อกหน้าจอหรือสลับไปเปิด Google Maps',
+            title: 'Location — Step 2 (All the Time)',
+            description: 'Required to keep logging GPS when screen is locked or using Maps.',
             granted: state.locationAlwaysGranted,
-            buttonLabel: 'อนุญาตตำแหน่งตลอดเวลา',
+            buttonLabel: 'Allow All the Time',
             enabled: state.locationWhenInUseGranted,
-            disabledHint: 'กรุณาทำขั้นที่ 1 ให้ผ่านก่อน',
+            disabledHint: 'Complete Step 1 first',
             onAction: notifier.requestLocationAlways,
           ),
           const SizedBox(height: 10),
           _PermissionStepCard(
             stepNumber: '3',
-            title: 'การแจ้งเตือน (Notification)',
+            title: 'Notifications',
             description:
                 state.androidSdkInt != null && state.androidSdkInt! < 33
-                ? 'Android ${state.androidSdkInt! == 30 ? '11' : 'รุ่นต่ำกว่า 13'} เปิดสิทธิ์แจ้งเตือนให้อัตโนมัติแล้ว'
-                : 'จำเป็นสำหรับแสดงแถบสถานะบันทึกทริปบน Android 13 ขึ้นไป',
+                ? 'Android ${state.androidSdkInt! == 30 ? '11' : '< 13'} enables notifications automatically.'
+                : 'Required on Android 13+ to show the active recording notification.',
             granted: state.notificationGranted,
-            buttonLabel: 'อนุญาตการแจ้งเตือน',
+            buttonLabel: 'Allow Notifications',
             onAction: notifier.requestNotification,
           ),
           const SizedBox(height: 10),
           _PermissionStepCard(
             stepNumber: '4',
-            title: 'ปลดล็อกประหยัดแบตเตอรี่ (Unrestricted)',
-            description: 'ป้องกันระบบ Android ปิดแอปกลางคันระหว่างขับขี่ทางไกล',
+            title: 'Battery Optimization (Unrestricted)',
+            description: 'Prevents Android from killing background GPS during long drives.',
             granted: state.batteryOptimizationIgnored,
-            buttonLabel: 'ปลดล็อกโหมดประหยัดแบตเตอรี่',
+            buttonLabel: 'Disable Battery Optimization',
             onAction: notifier.requestBatteryOptimization,
-            secondaryActionLabel: 'เปิดหน้าตั้งค่าแอป',
+            secondaryActionLabel: 'Open App Settings',
             onSecondaryAction: notifier.openSystemAppSettings,
           ),
           const SizedBox(height: 10),
           _PermissionStepCard(
             stepNumber: '5',
-            title: 'กล้องถ่ายรูปหน้าปัด (ไม่บังคับ)',
-            description: 'ใช้สำหรับถ่ายรูปหน้าปัดเริ่มต้น/ปลายทางเพื่อตรวจสอบย้อนหลัง สามารถข้ามได้',
+            title: 'Dashboard Camera (Optional)',
+            description: 'Used to capture start/end dashboard photos for verification.',
             granted: state.cameraGranted,
             isOptional: true,
-            buttonLabel: 'ขอสิทธิ์กล้องถ่ายรูป',
+            buttonLabel: 'Allow Camera',
             onAction: notifier.requestCamera,
           ),
           const SizedBox(height: 20),
           Text(
-            'คู่มือปลดล็อกแบตเตอรี่แยกตามยี่ห้อมือถือ',
+            'OEM Background Battery Guide',
             style: Theme.of(context).textTheme.titleMedium,
           ),
           const SizedBox(height: 4),
           Text(
             state.deviceManufacturer.isNotEmpty
-                ? 'ตรวจพบยี่ห้อเครื่อง: ${state.deviceManufacturer} — เลือกดูขั้นตอนเพิ่มเติมได้ด้านล่าง'
-                : 'เลือกยี่ห้อมือถือของคุณเพื่อตั้งค่าไม่ให้ระบบปิดแอปในพื้นหลัง',
+                ? 'Detected device: ${state.deviceManufacturer} — see setup steps below.'
+                : 'Select your phone brand to prevent background task killing.',
             style: Theme.of(context).textTheme.bodyMedium,
           ),
           const SizedBox(height: 10),
@@ -233,8 +233,8 @@ class _SummaryHeaderCard extends StatelessWidget {
                 ),
                 Text(
                   ready
-                      ? 'เครื่องพร้อมบันทึกทริปเต็มรูปแบบ'
-                      : 'ตั้งค่าสิทธิ์บังคับแล้ว ${state.completedRequiredCount}/4 ข้อ',
+                      ? 'Device Ready for Recording'
+                      : 'Required permissions: ${state.completedRequiredCount}/4 ready',
                   style: TextStyle(
                     fontWeight: FontWeight.w700,
                     fontSize: 16,
@@ -247,8 +247,8 @@ class _SummaryHeaderCard extends StatelessWidget {
             const SizedBox(height: 6),
             Text(
               ready
-                  ? 'สิทธิ์ GPS ตลอดเวลา การแจ้งเตือน และแบตเตอรี่ครบถ้วน สามารถล็อกหน้าจอระหว่างขับขี่ได้อย่างปลอดภัย'
-                  : 'กรุณาอนุญาตสิทธิ์ทีละขั้นตอนตามลำดับ (Android 11+ ต้องขอตำแหน่ง "ขณะใช้แอป" ก่อนจึงขอ "ตลอดเวลา" ได้)',
+                  ? 'Background GPS, notifications, and battery settings are ready. Safe to lock screen while driving.'
+                  : 'Grant permissions in order (Android 11+ requires While Using before All the Time).',
               style: Theme.of(context).textTheme.bodyMedium
                   ?.copyWith(color: AppColors.textPrimary),
             ),
@@ -290,14 +290,14 @@ class _PermissionStepCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final badge = granted
         ? const StatusBadge(
-            label: 'ผ่านแล้ว',
+            label: 'Granted',
             tone: StatusTone.success,
             icon: Icons.check_circle_rounded,
           )
         : isOptional
-        ? const StatusBadge(label: 'ไม่บังคับ', tone: StatusTone.neutral)
+        ? const StatusBadge(label: 'Optional', tone: StatusTone.neutral)
         : const StatusBadge(
-            label: 'ต้องอนุญาต',
+            label: 'Required',
             tone: StatusTone.warning,
             icon: Icons.warning_amber_rounded,
           );
@@ -424,33 +424,33 @@ class _OemBatteryGuideCard extends StatelessWidget {
       OemBrand.realmeOppo => (
         'realme / OPPO (realme UI / ColorOS)',
         [
-          'เปิด การตั้งค่าแอป (App Info) ของ EVSense Logger',
-          'แตะ "การใช้แบตเตอรี่ (Battery usage)" → เปิด "อนุญาตการทำงานเบื้องหลัง (Allow background activity)" และ "อนุญาตเริ่มต้นอัตโนมัติ (Allow auto-launch)"',
-          'ในหน้า Recent Apps แตะไอคอน 3 จุดของแอปแล้วเลือก "ล็อก (Lock)" เพื่อกันระบบเคลียร์ RAM',
+          'Open App Info for EVSense Logger',
+          'Tap Battery usage → enable Allow background activity and Allow auto-launch',
+          'In Recent Apps, tap the 3-dot menu and select Lock to prevent RAM cleanup',
         ],
       ),
       OemBrand.samsung => (
         'Samsung (One UI)',
         [
-          'เปิด การตั้งค่าแอป (App Info) ของ EVSense Logger → แตะ "แบตเตอรี่ (Battery)"',
-          'เลือกเป็น "ไม่จำกัด (Unrestricted)"',
-          'ไปที่ Settings → Battery → Background usage limits → ตรวจสอบว่า EVSense ไม่ได้อยู่ใน Sleeping / Deep sleeping apps',
+          'Open App Info for EVSense Logger → tap Battery',
+          'Select Unrestricted',
+          'Go to Settings → Battery → Background usage limits → ensure EVSense is not in Sleeping apps',
         ],
       ),
       OemBrand.xiaomi => (
         'Xiaomi / Redmi / POCO (MIUI / HyperOS)',
         [
-          'เปิด การตั้งค่าแอป (App Info) ของ EVSense Logger',
-          'เปิด "เริ่มต้นอัตโนมัติ (Autostart)"',
-          'แตะ "ประหยัดแบตเตอรี่ (Battery saver)" → เลือก "ไม่มีข้อจำกัด (No restrictions)"',
+          'Open App Info for EVSense Logger',
+          'Enable Autostart',
+          'Tap Battery saver → select No restrictions',
         ],
       ),
       OemBrand.vivo => (
         'Vivo / iQOO (Funtouch OS)',
         [
-          'เปิด การตั้งค่าแอป (App Info) ของ EVSense Logger → แตะ "แบตเตอรี่ (Battery)"',
-          'เลือก "อนุญาตการใช้พลังงานเบื้องหลังสูง (Allow high background power consumption)"',
-          'ในหน้า App Info → Permissions → เปิด Autostart (หากมี)',
+          'Open App Info for EVSense Logger → tap Battery',
+          'Enable Allow high background power consumption',
+          'In App Info → Permissions → enable Autostart (if available)',
         ],
       ),
     };
@@ -505,7 +505,7 @@ class _OemBatteryGuideCard extends StatelessWidget {
             OutlinedButton.icon(
               onPressed: onOpenSettings,
               icon: const Icon(Icons.open_in_new_rounded),
-              label: const Text('เปิดหน้าตั้งค่าแอป EVSense'),
+              label: const Text('Open EVSense App Settings'),
             ),
           ],
         ),

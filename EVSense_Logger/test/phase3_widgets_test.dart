@@ -177,17 +177,17 @@ void main() {
       await tester.pumpAndSettle();
 
       // Target 100 VALID trips (only t1 is VALID; t2 is ODO_GPS_MISMATCH; t_abort is ABORTED)
-      expect(find.text('เก็บแล้ว 1 / 100 ทริป (VALID)'), findsOneWidget);
+      expect(find.text('Collected 1 / 100 trips (VALID)'), findsOneWidget);
 
       // Quick export 1A button shows 1 unexported completed trip
       expect(find.byKey(const ValueKey('quick_export_unexported_button')), findsOneWidget);
-      expect(find.text('ส่งออกทริปที่ยังไม่เคยส่ง (1 ทริป)'), findsOneWidget);
+      expect(find.text('Export Pending Trips (1)'), findsOneWidget);
 
       // Driver nickname vs fallback ID & anomaly badge
       expect(find.text('พ่อ'), findsAtLeastNWidgets(1));
       expect(find.text('D02'), findsOneWidget);
       expect(find.text('ODO_GPS_MISMATCH'), findsOneWidget);
-      expect(find.text('ส่งออกแล้ว'), findsOneWidget);
+      expect(find.text('Exported'), findsOneWidget);
 
       // Filter by VALID
       await tester.tap(find.byKey(const ValueKey('filter_chip_valid')));
@@ -209,8 +209,8 @@ void main() {
 
       await tester.tap(find.byKey(const ValueKey('select_all_visible_button')));
       await tester.pumpAndSettle();
-      expect(find.text('เลือกแล้ว 2 ทริป'), findsOneWidget);
-      expect(find.text('ส่งออกที่เลือก (2 ทริป)'), findsOneWidget);
+      expect(find.text('2 selected'), findsOneWidget);
+      expect(find.text('Export Selected (2)'), findsOneWidget);
 
       // Exit selection mode
       await tester.tap(find.byKey(const ValueKey('exit_selection_mode_button')));
@@ -219,7 +219,7 @@ void main() {
       // Delete confirmation dialog
       await tester.tap(find.byKey(const ValueKey('delete_trip_t1')));
       await tester.pumpAndSettle();
-      expect(find.text('ยืนยันการลบทริปถาวร'), findsOneWidget);
+      expect(find.text('Delete Trip Permanently'), findsOneWidget);
       await tester.tap(find.byKey(const ValueKey('confirm_delete_trip_button')));
       await tester.pumpAndSettle();
 
@@ -243,7 +243,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('ยังไม่มีประวัติทริป'), findsOneWidget);
+      expect(find.text('No trips yet'), findsOneWidget);
       expect(find.byKey(const ValueKey('quick_export_unexported_button')), findsNothing);
     });
   });
@@ -293,8 +293,8 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('รายละเอียดทริป'), findsOneWidget);
-      expect(find.text('30 กม.'), findsOneWidget);
+      expect(find.text('Trip Details'), findsOneWidget);
+      expect(find.text('30 km'), findsOneWidget);
       expect(find.textContaining('พ่อ (D01)'), findsOneWidget);
 
       // Tap photo tile to open InteractiveViewer dialog
@@ -310,7 +310,7 @@ void main() {
       // Enter Edit Mode
       await tester.tap(find.byKey(const ValueKey('detail_edit_button')));
       await tester.pumpAndSettle();
-      expect(find.text('แก้ไขข้อมูลทริป'), findsOneWidget);
+      expect(find.text('Edit Trip'), findsOneWidget);
 
       // Change end odometer to 10040 (40 km) and tap Normal environment chip
       await tester.enterText(
@@ -394,7 +394,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // Soft Warning dialog appears
-      expect(find.text('ตรวจพบค่าผิดปกติ'), findsOneWidget);
+      expect(find.text('Anomaly Detected'), findsOneWidget);
       expect(find.text('ODO_GPS_MISMATCH'), findsAtLeastNWidgets(1));
 
       // Tap "กลับไปแก้ไข" -> does NOT save
@@ -464,12 +464,12 @@ void main() {
       await tester.pumpAndSettle();
 
       // Soft Warning dialog appears for LOW_GPS_POINTS
-      expect(find.text('ตรวจพบค่าผิดปกติ'), findsOneWidget);
-      expect(find.textContaining('25 จุด'), findsAtLeastNWidgets(1));
+      expect(find.text('Anomaly Detected'), findsOneWidget);
+      expect(find.textContaining('25 GPS points'), findsAtLeastNWidgets(1));
 
       await tester.tap(find.byKey(const ValueKey('anomaly_dialog_back_button')));
       await tester.pumpAndSettle();
-      expect(find.text('ตรวจพบค่าผิดปกติ'), findsNothing);
+      expect(find.text('Anomaly Detected'), findsNothing);
     });
 
     testWidgets('reproduces trip 99a07ac0 (gps 0.0012 km, 20 pts, odo 10000->15000): shows Soft Warning dialog and updates quality_flag',
@@ -529,15 +529,15 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('edit_save_changes_button')));
       await tester.pumpAndSettle();
 
-      expect(find.text('ตรวจพบค่าผิดปกติ'), findsOneWidget);
-      expect(find.textContaining('5,000 กม.'), findsAtLeastNWidgets(1));
-      expect(find.textContaining('20 จุด'), findsAtLeastNWidgets(1));
+      expect(find.text('Anomaly Detected'), findsOneWidget);
+      expect(find.textContaining('5,000 km'), findsAtLeastNWidgets(1));
+      expect(find.textContaining('20 GPS points'), findsAtLeastNWidgets(1));
 
       // Tap "กลับไปแก้ไข" -> stays in Edit Mode, DB NOT updated
       await tester.tap(find.byKey(const ValueKey('anomaly_dialog_back_button')));
       await tester.pumpAndSettle();
       expect(fakeTripRepo.lastEditedTrip, isNull);
-      expect(find.text('แก้ไขข้อมูลทริป'), findsOneWidget);
+      expect(find.text('Edit Trip'), findsOneWidget);
 
       // Tap Save again -> choose "บันทึกอยู่ดี" -> updates quality_flag in DB
       await tester.ensureVisible(
@@ -582,9 +582,9 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('ส่งออกข้อมูลทริป (.zip)'), findsOneWidget);
-      expect(find.textContaining('2 ทริป'), findsOneWidget);
-      expect(find.textContaining('มีรูปถ่าย 3 รูป'), findsOneWidget);
+      expect(find.text('Export Trip Data (.zip)'), findsOneWidget);
+      expect(find.textContaining('2 trips'), findsOneWidget);
+      expect(find.textContaining('3 photos available'), findsOneWidget);
 
       final switchFinder =
           find.byKey(const ValueKey('export_include_photos_switch'));
@@ -594,7 +594,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.widget<SwitchListTile>(switchFinder).value, isFalse);
       expect(
-        find.textContaining('เฉพาะ CSV พร้อมใช้งานใน Python/Pandas'),
+        find.textContaining('CSV-only, ready for Python/Pandas'),
         findsOneWidget,
       );
     });

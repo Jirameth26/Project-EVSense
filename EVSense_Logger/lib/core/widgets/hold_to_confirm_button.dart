@@ -12,7 +12,7 @@ class HoldToConfirmButton extends StatefulWidget {
     required this.onConfirmed,
     this.holdDuration = const Duration(seconds: 2),
     this.icon,
-    this.subtitle = 'กดค้างไว้ 2 วินาที',
+    this.subtitle = 'Hold for 2s to confirm',
     this.backgroundColor = AppColors.danger,
     this.foregroundColor = Colors.white,
     this.progressColor,
@@ -187,7 +187,7 @@ class _HoldToConfirmButtonState extends State<HoldToConfirmButton>
                             const SizedBox(height: 2),
                             Text(
                               _isHolding
-                                  ? 'กำลังยืนยัน... ${(progress * 100).round()}%'
+                                  ? 'Confirming... ${(progress * 100).round()}%'
                                   : widget.subtitle,
                               textAlign: TextAlign.center,
                               style: TextStyle(

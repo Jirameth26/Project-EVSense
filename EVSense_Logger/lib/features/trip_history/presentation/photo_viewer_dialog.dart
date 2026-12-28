@@ -78,7 +78,7 @@ class DashboardPhotoViewerDialog extends StatelessWidget {
                   ),
                   IconButton(
                     key: const ValueKey('photo_viewer_close_button'),
-                    tooltip: 'ปิด',
+                    tooltip: 'Close',
                     onPressed: () => Navigator.of(context).pop(),
                     icon: const Icon(Icons.close_rounded, color: Colors.white),
                   ),
@@ -106,7 +106,7 @@ class DashboardPhotoViewerDialog extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
               color: Colors.black.withValues(alpha: 0.7),
               child: const Text(
-                'ใช้สองนิ้วจีบเพื่อซูมเข้า-ออก เพื่อตรวจสอบตัวเลขบนหน้าปัดรถ',
+                'Pinch to zoom in/out to inspect dashboard readings',
                 textAlign: TextAlign.center,
                 style: TextStyle(color: Colors.white70, fontSize: 12.5),
               ),
@@ -134,7 +134,7 @@ class _PhotoUnavailablePlaceholder extends StatelessWidget {
           ),
           SizedBox(height: 10),
           Text(
-            'ไม่พบไฟล์รูปภาพในเครื่อง',
+            'Photo file not found on device',
             style: TextStyle(color: Colors.white70, fontSize: 14),
           ),
         ],

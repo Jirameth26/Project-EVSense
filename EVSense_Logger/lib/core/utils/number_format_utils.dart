@@ -34,6 +34,6 @@ abstract final class NumberFormatUtils {
   /// Formats battery SoC cleanly, e.g. `80%` or `80.5%`.
   static String formatSoc(double soc) => '${formatCompact(soc)}%';
 
-  /// Formats odometer / distance in km cleanly, e.g. `10,000 กม.` or `12,450.5 กม.`.
-  static String formatOdo(double km) => '${formatCompact(km)} กม.';
+  /// Formats odometer / distance in km cleanly, e.g. `10,000 km` or `12,450.5 km`.
+  static String formatOdo(double km) => '${formatCompact(km)} km';
 }

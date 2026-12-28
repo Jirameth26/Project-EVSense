@@ -13,7 +13,7 @@ abstract final class TelemetryForegroundService {
         channelId: 'evsense_telemetry_channel',
         channelName: 'EVSense Trip Recording',
         channelDescription:
-            'แจ้งเตือนสถานะการบันทึกพิกัด GPS และเซ็นเซอร์การขับขี่ในพื้นหลัง',
+            'Background GPS and driving telemetry recording status',
         channelImportance: NotificationChannelImportance.LOW,
         priority: NotificationPriority.LOW,
         onlyAlertOnce: true,
@@ -84,9 +84,9 @@ abstract final class TelemetryForegroundService {
 
     return FlutterForegroundTask.startService(
       serviceId: serviceId,
-      notificationTitle: 'EVSense กำลังบันทึกทริป',
+      notificationTitle: 'EVSense Recording Trip',
       notificationText:
-          '${initialGpsDistanceKm.toStringAsFixed(1)} กม. • $initialPointCount จุด',
+          '${initialGpsDistanceKm.toStringAsFixed(1)} km • $initialPointCount pts',
       notificationInitialRoute: '/recording',
       callback: startTelemetryCallback,
     );

@@ -15,7 +15,7 @@ class DashboardPhotoCard extends StatelessWidget {
     required this.isCapturing,
     required this.onCapture,
     required this.onRemove,
-    this.subtitle = 'แนะนำให้ถ่ายรูปหน้าปัดไว้ตรวจสอบย้อนหลัง',
+    this.subtitle = 'Recommended for verifying dashboard readings later',
     this.compact = false,
   });
 
@@ -74,7 +74,7 @@ class DashboardPhotoCard extends StatelessWidget {
                         const SizedBox(width: 10),
                         const Expanded(
                           child: Text(
-                            'แนบรูปหน้าปัดแล้ว',
+                            'Dashboard photo attached',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
@@ -85,7 +85,7 @@ class DashboardPhotoCard extends StatelessWidget {
                           ),
                         ),
                         IconButton(
-                          tooltip: 'ถ่ายใหม่',
+                          tooltip: 'Retake',
                           visualDensity: VisualDensity.compact,
                           onPressed: isCapturing ? null : onCapture,
                           icon: const Icon(
@@ -95,7 +95,7 @@ class DashboardPhotoCard extends StatelessWidget {
                           ),
                         ),
                         IconButton(
-                          tooltip: 'ลบรูป',
+                          tooltip: 'Remove photo',
                           visualDensity: VisualDensity.compact,
                           onPressed: isCapturing ? null : onRemove,
                           icon: const Icon(
@@ -124,7 +124,7 @@ class DashboardPhotoCard extends StatelessWidget {
                         const SizedBox(width: 10),
                         Expanded(
                           child: Text(
-                            isCapturing ? 'กำลังบีบอัดรูปภาพ...' : title,
+                            isCapturing ? 'Compressing photo...' : title,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
@@ -136,7 +136,7 @@ class DashboardPhotoCard extends StatelessWidget {
                         ),
                         const SizedBox(width: 8),
                         const Text(
-                          'ถ่ายรูป',
+                          'Capture',
                           style: TextStyle(
                             fontSize: 13,
                             fontWeight: FontWeight.w700,
@@ -211,7 +211,7 @@ class DashboardPhotoCard extends StatelessWidget {
                       errorBuilder: (context, error, stackTrace) => Container(
                         color: AppColors.surface,
                         alignment: Alignment.center,
-                        child: const Text('บันทึกรูปภาพแล้ว'),
+                        child: const Text('Photo saved'),
                       ),
                     ),
                   ),
@@ -229,7 +229,7 @@ class DashboardPhotoCard extends StatelessWidget {
                       SizedBox(width: 8),
                       Expanded(
                         child: Text(
-                          'แนบรูปถ่ายหน้าปัดแล้ว',
+                          'Dashboard photo attached',
                           style: TextStyle(
                             color: AppColors.secondary,
                             fontWeight: FontWeight.w600,
@@ -247,7 +247,7 @@ class DashboardPhotoCard extends StatelessWidget {
                   OutlinedButton.icon(
                     onPressed: isCapturing ? null : onCapture,
                     icon: const Icon(Icons.camera_alt_outlined),
-                    label: const Text('ถ่ายใหม่'),
+                    label: const Text('Retake'),
                   ),
                   TextButton.icon(
                     onPressed: isCapturing ? null : onRemove,
@@ -255,7 +255,7 @@ class DashboardPhotoCard extends StatelessWidget {
                       foregroundColor: AppColors.danger,
                     ),
                     icon: const Icon(Icons.delete_outline_rounded),
-                    label: const Text('ลบรูป'),
+                    label: const Text('Remove'),
                   ),
                 ],
               ),
@@ -275,8 +275,8 @@ class DashboardPhotoCard extends StatelessWidget {
                     : const Icon(Icons.camera_alt_rounded),
                 label: Text(
                   isCapturing
-                      ? 'กำลังบีบอัดรูปภาพ...'
-                      : 'ถ่ายรูปหน้าปัด (ไม่บังคับ)',
+                      ? 'Compressing photo...'
+                      : 'Take Dashboard Photo (Optional)',
                 ),
               ),
             ],
