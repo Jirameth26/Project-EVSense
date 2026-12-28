@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:evsense/core/constants/app_colors.dart';
-import 'package:evsense/core/constants/breakpoints.dart';
 import 'package:evsense/core/constants/default_vehicle.dart';
 import 'package:evsense/core/database/database_providers.dart';
 import 'package:evsense/core/database/models/trip.dart';
@@ -36,32 +35,31 @@ class EndTripContext {
   final bool hasGpsGapOver60Sec;
 }
 
-final endTripContextProvider =
-    FutureProvider.autoDispose.family<EndTripContext?, String>(
-  (ref, tripId) async {
-    final tripRepo = ref.watch(tripRepositoryProvider);
-    final vehicleRepo = ref.watch(vehicleRepositoryProvider);
-    final driverRepo = ref.watch(driverRepositoryProvider);
-    final telemetryRepo = ref.watch(telemetryRepositoryProvider);
+final endTripContextProvider = FutureProvider.autoDispose
+    .family<EndTripContext?, String>((ref, tripId) async {
+      final tripRepo = ref.watch(tripRepositoryProvider);
+      final vehicleRepo = ref.watch(vehicleRepositoryProvider);
+      final driverRepo = ref.watch(driverRepositoryProvider);
+      final telemetryRepo = ref.watch(telemetryRepositoryProvider);
 
-    final trip = await tripRepo.getById(tripId);
-    if (trip == null) return null;
+      final trip = await tripRepo.getById(tripId);
+      if (trip == null) return null;
 
-    final vehicle = await vehicleRepo.getById(trip.vehicleId) ??
-        DefaultSeedData.omodaC5Ev2026MaxPlus;
-    final driver = await driverRepo.getById(trip.driverId);
-    final summary = await telemetryRepo.getSummary(tripId);
-    final hasGap = await telemetryRepo.hasGpsGapOverSeconds(tripId);
+      final vehicle =
+          await vehicleRepo.getById(trip.vehicleId) ??
+          DefaultSeedData.omodaC5Ev2026MaxPlus;
+      final driver = await driverRepo.getById(trip.driverId);
+      final summary = await telemetryRepo.getSummary(tripId);
+      final hasGap = await telemetryRepo.hasGpsGapOverSeconds(tripId);
 
-    return EndTripContext(
-      trip: trip,
-      vehicle: vehicle,
-      driverDisplayName: driver?.uiLabel ?? trip.driverId,
-      summary: summary,
-      hasGpsGapOver60Sec: hasGap,
-    );
-  },
-);
+      return EndTripContext(
+        trip: trip,
+        vehicle: vehicle,
+        driverDisplayName: driver?.uiLabel ?? trip.driverId,
+        summary: summary,
+        hasGpsGapOver60Sec: hasGap,
+      );
+    });
 
 class EndTripScreen extends ConsumerStatefulWidget {
   const EndTripScreen({super.key, required this.tripId});
@@ -300,7 +298,9 @@ class _EndTripScreenState extends ConsumerState<EndTripScreen> {
 
       // Remember the driver's latest drive mode, AC, and passengers for the next trip
       // (environment always resets to ปกติ on new trips).
-      await ref.read(endTripPreferencesServiceProvider).save(
+      await ref
+          .read(endTripPreferencesServiceProvider)
+          .save(
             EndTripChipPrefs(
               driveMode: _driveMode,
               acSetting: _acSetting,
@@ -330,7 +330,9 @@ class _EndTripScreenState extends ConsumerState<EndTripScreen> {
   Future<void> _abortTrip(EndTripContext data) async {
     setState(() => _isSaving = true);
     try {
-      await ref.read(tripRepositoryProvider).markAborted(
+      await ref
+          .read(tripRepositoryProvider)
+          .markAborted(
             tripId: data.trip.tripId,
             endTimeUtc: DateTime.now().toUtc().toIso8601String(),
             durationSec: data.summary.lastElapsedSec > 0
@@ -433,99 +435,106 @@ class _EndTripScreenState extends ConsumerState<EndTripScreen> {
                           ),
                         ),
                         const SizedBox(height: 12),
-                        LayoutBuilder(
-                          builder: (context, constraints) {
-                            final isCompact =
-                                AppBreakpoints.isCompact(constraints.maxWidth);
-                            final socField = TextFormField(
-                              key: const ValueKey('end_trip_soc_field'),
-                              controller: _endSocController,
-                              enabled: !_isSaving,
-                              keyboardType:
-                                  const TextInputType.numberWithOptions(
-                                decimal: true,
-                              ),
-                              textInputAction: TextInputAction.next,
-                              inputFormatters: [
-                                FilteringTextInputFormatter.allow(
-                                  RegExp(r'[0-9.,]'),
-                                ),
-                              ],
-                              style: const TextStyle(
-                                fontSize: 18,
-                                fontWeight: FontWeight.w600,
-                                fontFeatures: [FontFeature.tabularFigures()],
-                              ),
-                              decoration: InputDecoration(
-                                labelText: '% แบตปลายทาง *',
-                                hintText:
-                                    'เช่น ${NumberFormatUtils.formatPlain(suggestedEndSoc)}',
-                                prefixIcon: const Icon(
-                                  Icons.battery_std_rounded,
-                                  color: AppColors.primary,
-                                ),
-                                suffixText: '%',
-                              ),
-                              validator: (value) => TripValidators.validateSoc(
-                                value,
-                                fieldLabel: '% แบตปลายทาง',
-                              ),
-                            );
-
-                            final odoField = TextFormField(
-                              key: const ValueKey('end_trip_odo_field'),
-                              controller: _endOdoController,
-                              enabled: !_isSaving,
-                              keyboardType:
-                                  const TextInputType.numberWithOptions(
-                                decimal: true,
-                              ),
-                              textInputAction: TextInputAction.next,
-                              inputFormatters: [
-                                FilteringTextInputFormatter.allow(
-                                  RegExp(r'[0-9.,]'),
-                                ),
-                              ],
-                              style: const TextStyle(
-                                fontSize: 18,
-                                fontWeight: FontWeight.w600,
-                                fontFeatures: [FontFeature.tabularFigures()],
-                              ),
-                              decoration: InputDecoration(
-                                labelText: 'เลขไมล์ปลายทาง *',
-                                hintText:
-                                    'เช่น ${NumberFormatUtils.formatPlain(suggestedEndOdo)}',
-                                prefixIcon: const Icon(
-                                  Icons.speed_rounded,
-                                  color: AppColors.secondary,
-                                ),
-                                suffixText: 'กม.',
-                              ),
-                              validator: (value) =>
-                                  TripValidators.validateEndOdometer(
-                                value,
-                                startOdoKm: data.trip.startOdoKm,
-                              ),
-                            );
-
-                            if (isCompact) {
-                              return Column(
-                                children: [
-                                  socField,
-                                  const SizedBox(height: 12),
-                                  odoField,
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(
+                              child: TextFormField(
+                                key: const ValueKey('end_trip_soc_field'),
+                                controller: _endSocController,
+                                enabled: !_isSaving,
+                                keyboardType:
+                                    const TextInputType.numberWithOptions(
+                                      decimal: true,
+                                    ),
+                                textInputAction: TextInputAction.next,
+                                inputFormatters: [
+                                  FilteringTextInputFormatter.allow(
+                                    RegExp(r'[0-9.,]'),
+                                  ),
                                 ],
-                              );
-                            }
-                            return Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Expanded(child: socField),
-                                const SizedBox(width: 12),
-                                Expanded(child: odoField),
-                              ],
-                            );
-                          },
+                                style: const TextStyle(
+                                  fontSize: 17,
+                                  fontWeight: FontWeight.w600,
+                                  fontFeatures: [FontFeature.tabularFigures()],
+                                ),
+                                decoration: InputDecoration(
+                                  labelText: 'แบต (%)',
+                                  hintText:
+                                      'เช่น ${NumberFormatUtils.formatPlain(suggestedEndSoc)}',
+                                  isDense: true,
+                                  contentPadding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                    vertical: 12,
+                                  ),
+                                  prefixIcon: const Icon(
+                                    Icons.battery_std_rounded,
+                                    color: AppColors.primary,
+                                    size: 19,
+                                  ),
+                                  prefixIconConstraints: const BoxConstraints(
+                                    minWidth: 34,
+                                    minHeight: 34,
+                                  ),
+                                  suffixText: '%',
+                                ),
+                                validator: (value) =>
+                                    TripValidators.validateSoc(
+                                      value,
+                                      fieldLabel: '% แบตปลายทาง',
+                                    ),
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: TextFormField(
+                                key: const ValueKey('end_trip_odo_field'),
+                                controller: _endOdoController,
+                                enabled: !_isSaving,
+                                keyboardType:
+                                    const TextInputType.numberWithOptions(
+                                      decimal: true,
+                                    ),
+                                textInputAction: TextInputAction.next,
+                                inputFormatters: [
+                                  FilteringTextInputFormatter.allow(
+                                    RegExp(r'[0-9.,]'),
+                                  ),
+                                ],
+                                style: const TextStyle(
+                                  fontSize: 17,
+                                  fontWeight: FontWeight.w600,
+                                  fontFeatures: [FontFeature.tabularFigures()],
+                                ),
+                                decoration: InputDecoration(
+                                  labelText: 'เลขไมล์',
+                                  hintText: NumberFormatUtils.formatPlain(
+                                    suggestedEndOdo,
+                                  ),
+                                  isDense: true,
+                                  contentPadding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                    vertical: 12,
+                                  ),
+                                  prefixIcon: const Icon(
+                                    Icons.speed_rounded,
+                                    color: AppColors.textSecondary,
+                                    size: 19,
+                                  ),
+                                  prefixIconConstraints: const BoxConstraints(
+                                    minWidth: 34,
+                                    minHeight: 34,
+                                  ),
+                                  suffixText: 'กม.',
+                                ),
+                                validator: (value) =>
+                                    TripValidators.validateEndOdometer(
+                                      value,
+                                      startOdoKm: data.trip.startOdoKm,
+                                    ),
+                              ),
+                            ),
+                          ],
                         ),
                         const SizedBox(height: 12),
                         TextFormField(
@@ -547,8 +556,8 @@ class _EndTripScreenState extends ConsumerState<EndTripScreen> {
                             fontFeatures: [FontFeature.tabularFigures()],
                           ),
                           decoration: const InputDecoration(
-                            labelText: 'อัตราสิ้นเปลืองหน้าจอรถ (ไม่บังคับ)',
-                            hintText: 'เช่น 13.8',
+                            labelText: 'kWh/100km หน้าปัด',
+                            hintText: 'ไม่บังคับ',
                             prefixIcon: Icon(
                               Icons.electric_bolt_rounded,
                               color: AppColors.warning,
@@ -557,11 +566,12 @@ class _EndTripScreenState extends ConsumerState<EndTripScreen> {
                           ),
                           validator: TripValidators.validateDashKwh100km,
                         ),
-                        const SizedBox(height: 14),
+                        const SizedBox(height: 12),
                         DashboardPhotoCard(
-                          title: 'รูปถ่ายหน้าปัดปลายทาง (Optional)',
+                          title: 'รูปถ่ายหน้าปัดปลายทาง (ไม่บังคับ)',
                           photoPath: _endPhotoPath,
                           isCapturing: _isCapturingPhoto,
+                          compact: true,
                           onCapture: _captureEndPhoto,
                           onRemove: _removeEndPhoto,
                         ),
@@ -578,7 +588,7 @@ class _EndTripScreenState extends ConsumerState<EndTripScreen> {
                   Card(
                     color: AppColors.dangerSurface,
                     shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
+                      borderRadius: BorderRadius.circular(AppColors.cardRadius),
                       side: const BorderSide(color: AppColors.danger),
                     ),
                     child: Padding(
@@ -631,9 +641,6 @@ class _EndTripScreenState extends ConsumerState<EndTripScreen> {
                                 key: const ValueKey('chip_drive_ECO'),
                                 label: 'Eco',
                                 selected: _driveMode == 'ECO',
-                                selectedBg: AppColors.primarySurface,
-                                selectedFg: AppColors.primary,
-                                selectedBorder: AppColors.primary,
                                 onTap: () => setState(() => _driveMode = 'ECO'),
                               ),
                             ),
@@ -643,9 +650,6 @@ class _EndTripScreenState extends ConsumerState<EndTripScreen> {
                                 key: const ValueKey('chip_drive_NORMAL'),
                                 label: 'Normal',
                                 selected: _driveMode == 'NORMAL',
-                                selectedBg: AppColors.secondarySurface,
-                                selectedFg: AppColors.secondary,
-                                selectedBorder: AppColors.secondary,
                                 onTap: () =>
                                     setState(() => _driveMode = 'NORMAL'),
                               ),
@@ -656,9 +660,6 @@ class _EndTripScreenState extends ConsumerState<EndTripScreen> {
                                 key: const ValueKey('chip_drive_SPORT'),
                                 label: 'Sport',
                                 selected: _driveMode == 'SPORT',
-                                selectedBg: AppColors.dangerSurface,
-                                selectedFg: AppColors.danger,
-                                selectedBorder: AppColors.danger,
                                 onTap: () =>
                                     setState(() => _driveMode = 'SPORT'),
                               ),
@@ -738,49 +739,67 @@ class _EndTripScreenState extends ConsumerState<EndTripScreen> {
                           'สภาพแวดล้อม (เลือกได้หลายข้อ)',
                         ),
                         const SizedBox(height: 8),
-                        Wrap(
-                          spacing: 8,
-                          runSpacing: 8,
+                        Row(
                           children: [
-                            _StableChipTile(
-                              key: const ValueKey('chip_env_NORMAL'),
-                              label: 'ปกติ',
-                              selected: _isNormalEnvironment,
-                              expandWidth: false,
-                              onTap: _selectNormalEnvironment,
-                            ),
-                            _StableChipTile(
-                              key: const ValueKey('chip_env_RAIN'),
-                              label: 'ฝนตก',
-                              selected: _isRaining,
-                              expandWidth: false,
-                              onTap: () =>
-                                  setState(() => _isRaining = !_isRaining),
-                            ),
-                            _StableChipTile(
-                              key: const ValueKey('chip_env_TRAFFIC'),
-                              label: 'รถติดหนัก',
-                              selected: _isHeavyTraffic,
-                              expandWidth: false,
-                              onTap: () => setState(
-                                () => _isHeavyTraffic = !_isHeavyTraffic,
+                            Expanded(
+                              child: _StableChipTile(
+                                key: const ValueKey('chip_env_NORMAL'),
+                                label: 'ปกติ',
+                                selected: _isNormalEnvironment,
+                                onTap: _selectNormalEnvironment,
                               ),
                             ),
-                            _StableChipTile(
-                              key: const ValueKey('chip_env_HILLY'),
-                              label: 'ขึ้นเขา/สะพานชัน',
-                              selected: _isHilly,
-                              expandWidth: false,
-                              onTap: () => setState(() => _isHilly = !_isHilly),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: _StableChipTile(
+                                key: const ValueKey('chip_env_RAIN'),
+                                label: 'ฝนตก',
+                                selected: _isRaining,
+                                onTap: () =>
+                                    setState(() => _isRaining = !_isRaining),
+                              ),
                             ),
-                            _StableChipTile(
-                              key: const ValueKey('chip_env_AUX'),
-                              label: 'เปิดโหลดไฟเสริม',
-                              selected: _hasAuxLoad,
-                              expandWidth: false,
-                              onTap: () =>
-                                  setState(() => _hasAuxLoad = !_hasAuxLoad),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: _StableChipTile(
+                                key: const ValueKey('chip_env_TRAFFIC'),
+                                label: 'รถติดหนัก',
+                                selected: _isHeavyTraffic,
+                                onTap: () => setState(
+                                  () => _isHeavyTraffic = !_isHeavyTraffic,
+                                ),
+                              ),
                             ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: _StableChipTile(
+                                key: const ValueKey('chip_env_HILLY'),
+                                label: 'ขึ้นเขา/สะพานชัน',
+                                selected: _isHilly,
+                                onTap: () =>
+                                    setState(() => _isHilly = !_isHilly),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: _StableChipTile(
+                                key: const ValueKey('chip_env_AUX'),
+                                label: 'เปิดโหลดไฟเสริม',
+                                selected: _hasAuxLoad,
+                                onTap: () =>
+                                    setState(() => _hasAuxLoad = !_hasAuxLoad),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            const Expanded(child: SizedBox.shrink()),
                           ],
                         ),
                         const SizedBox(height: 16),
@@ -802,7 +821,7 @@ class _EndTripScreenState extends ConsumerState<EndTripScreen> {
                   Card(
                     color: AppColors.warningSurface,
                     shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
+                      borderRadius: BorderRadius.circular(AppColors.cardRadius),
                       side: const BorderSide(
                         color: AppColors.warning,
                         width: 1.5,
@@ -824,10 +843,8 @@ class _EndTripScreenState extends ConsumerState<EndTripScreen> {
                           const SizedBox(height: 4),
                           Text(
                             'หากมีการแวะชาร์จไฟกลางทริป ระบบจะบันทึก calc_kwh_100km เป็น NULL และติดป้าย CHARGED_MID_TRIP',
-                            style:
-                                Theme.of(context).textTheme.bodyMedium?.copyWith(
-                                      color: AppColors.textPrimary,
-                                    ),
+                            style: Theme.of(context).textTheme.bodyMedium
+                                ?.copyWith(color: AppColors.textPrimary),
                           ),
                           const SizedBox(height: 12),
                           FilledButton.icon(
@@ -838,9 +855,9 @@ class _EndTripScreenState extends ConsumerState<EndTripScreen> {
                             onPressed: _isSaving
                                 ? null
                                 : () => _saveTrip(
-                                      data,
-                                      allowChargedMidTrip: true,
-                                    ),
+                                    data,
+                                    allowChargedMidTrip: true,
+                                  ),
                             icon: const Icon(Icons.ev_station_rounded),
                             label: const Text(
                               'บันทึกเป็นทริปมีชาร์จแทรก (CHARGED_MID_TRIP)',
@@ -852,8 +869,9 @@ class _EndTripScreenState extends ConsumerState<EndTripScreen> {
                               foregroundColor: AppColors.danger,
                               side: const BorderSide(color: AppColors.danger),
                             ),
-                            onPressed:
-                                _isSaving ? null : () => _abortTrip(data),
+                            onPressed: _isSaving
+                                ? null
+                                : () => _abortTrip(data),
                             icon: const Icon(Icons.cancel_outlined),
                             label: const Text('ยกเลิกทริป'),
                           ),
@@ -865,14 +883,11 @@ class _EndTripScreenState extends ConsumerState<EndTripScreen> {
                   FilledButton.icon(
                     key: const ValueKey('save_trip_button'),
                     style: FilledButton.styleFrom(
-                      minimumSize: const Size(0, 56),
+                      minimumSize: const Size(0, 54),
                     ),
                     onPressed: _isSaving
                         ? null
-                        : () => _saveTrip(
-                              data,
-                              allowChargedMidTrip: false,
-                            ),
+                        : () => _saveTrip(data, allowChargedMidTrip: false),
                     icon: _isSaving
                         ? const SizedBox(
                             width: 20,
@@ -910,21 +925,16 @@ class _StartReferenceCard extends StatelessWidget {
         : (trip.durationSec ?? 0);
 
     return Card(
-      color: AppColors.secondarySurface,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(14),
-        side: const BorderSide(color: AppColors.secondary),
-      ),
       child: Padding(
-        padding: const EdgeInsets.all(14),
+        padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
               'ผู้ขับ: ${data.driverDisplayName} • ${data.vehicle.displayLabel}',
               style: const TextStyle(
-                color: AppColors.secondary,
-                fontWeight: FontWeight.w700,
+                color: AppColors.textSecondary,
+                fontWeight: FontWeight.w600,
                 fontSize: 13.5,
               ),
             ),
@@ -945,7 +955,6 @@ class _StartReferenceCard extends StatelessWidget {
               'เวลา ${RecordingHudScreen.formatDuration(durationSec)} • '
               '${data.summary.pointCount} จุด',
               style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: AppColors.textPrimary,
                     fontFeatures: const [FontFeature.tabularFigures()],
                   ),
             ),
@@ -956,6 +965,7 @@ class _StartReferenceCard extends StatelessWidget {
   }
 }
 
+/// Semantic tinted summary card (distance • ΔSoC • kWh/100).
 class _LiveEvaluationCard extends StatelessWidget {
   const _LiveEvaluationCard({required this.evaluation});
 
@@ -963,71 +973,145 @@ class _LiveEvaluationCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isValid = evaluation.qualityFlag == 'VALID';
-    return Card(
-      color: isValid ? AppColors.primarySurface : AppColors.warningSurface,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(14),
-        side: BorderSide(
-          color: isValid ? AppColors.primary : AppColors.warning,
-        ),
+    final kwh = evaluation.calcKwh100km;
+    final hasWarning =
+        evaluation.qualityFlag != 'VALID' || evaluation.softWarnings.isNotEmpty;
+    final bgColor = hasWarning
+        ? AppColors.warningSurface
+        : AppColors.primarySurface;
+    final borderColor = hasWarning
+        ? AppColors.warning
+        : const Color(0xFF34D399);
+    final titleColor = hasWarning
+        ? AppColors.textPrimary
+        : const Color(0xFF065F46);
+    final primaryValueColor = hasWarning
+        ? AppColors.textPrimary
+        : const Color(0xFF065F46);
+    final kwhValueColor = hasWarning
+        ? AppColors.textPrimary
+        : AppColors.primaryButton;
+
+    return Container(
+      decoration: BoxDecoration(
+        color: bgColor,
+        borderRadius: BorderRadius.circular(AppColors.cardRadius),
+        border: Border.all(color: borderColor, width: 1.5),
+        boxShadow: AppColors.cardShadow,
       ),
-      child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Wrap(
-              spacing: 8,
-              runSpacing: 6,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                const Text(
-                  'สรุปผลคำนวณเบื้องต้น',
-                  style: TextStyle(
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.textPrimary,
-                  ),
-                ),
-                if (evaluation.qualityFlags.isEmpty)
-                  const StatusBadge(
-                    label: 'VALID',
-                    tone: StatusTone.success,
-                  )
-                else
-                  for (final flag in evaluation.qualityFlags)
-                    StatusBadge(
-                      label: flag,
-                      tone: flag == 'CHARGED_MID_TRIP'
-                          ? StatusTone.danger
-                          : StatusTone.warning,
-                    ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'ระยะทางไมล์: ${NumberFormatUtils.formatOdo(evaluation.odoDistanceKm)} • '
-              'ΔSoC: ${NumberFormatUtils.formatSoc(evaluation.deltaSoc)} • '
-              'คำนวณได้: ${evaluation.calcKwh100km != null ? '${evaluation.calcKwh100km!.toStringAsFixed(2)} kWh/100km' : 'NULL'}',
-              style: const TextStyle(
-                color: AppColors.textPrimary,
-                fontWeight: FontWeight.w600,
-                fontFeatures: [FontFeature.tabularFigures()],
-              ),
-            ),
-            for (final warning in evaluation.softWarnings) ...[
-              const SizedBox(height: 6),
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
               Text(
-                '• $warning',
-                style: const TextStyle(
-                  color: AppColors.textPrimary,
-                  fontSize: 13,
+                'สรุปผลคำนวณเบื้องต้น',
+                style: TextStyle(
+                  fontWeight: FontWeight.w700,
+                  color: titleColor,
+                ),
+              ),
+              if (evaluation.qualityFlags.isEmpty)
+                const StatusBadge(label: 'VALID', tone: StatusTone.success)
+              else
+                for (final flag in evaluation.qualityFlags)
+                  StatusBadge(
+                    label: flag,
+                    tone: flag == 'CHARGED_MID_TRIP'
+                        ? StatusTone.danger
+                        : StatusTone.warning,
+                  ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: _SummaryMetric(
+                  label: 'ระยะทาง',
+                  value: NumberFormatUtils.formatOdo(evaluation.odoDistanceKm),
+                  valueColor: primaryValueColor,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _SummaryMetric(
+                  label: 'ΔSoC',
+                  value: NumberFormatUtils.formatSoc(evaluation.deltaSoc),
+                  valueColor: primaryValueColor,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _SummaryMetric(
+                  label: 'kWh/100',
+                  value: kwh != null ? kwh.toStringAsFixed(2) : 'NULL',
+                  valueColor: kwhValueColor,
                 ),
               ),
             ],
+          ),
+          for (final warning in evaluation.softWarnings) ...[
+            const SizedBox(height: 8),
+            Text(
+              '• $warning',
+              style: const TextStyle(
+                color: AppColors.warningDark,
+                fontSize: 13,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
           ],
-        ),
+        ],
       ),
+    );
+  }
+}
+
+class _SummaryMetric extends StatelessWidget {
+  const _SummaryMetric({
+    required this.label,
+    required this.value,
+    required this.valueColor,
+  });
+
+  final String label;
+  final String value;
+  final Color valueColor;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+        ),
+        const SizedBox(height: 2),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Text(
+            value,
+            maxLines: 1,
+            style: TextStyle(
+              fontSize: 25,
+              fontWeight: FontWeight.w700,
+              letterSpacing: -0.5,
+              color: valueColor,
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
+          ),
+        ),
+      ],
     );
   }
 }
@@ -1039,10 +1123,7 @@ class _ChipSectionLabel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Text(
-      text,
-      style: Theme.of(context).textTheme.labelLarge,
-    );
+    return Text(text, style: Theme.of(context).textTheme.labelLarge);
   }
 }
 
@@ -1054,27 +1135,21 @@ class _StableChipTile extends StatelessWidget {
     required this.label,
     required this.selected,
     required this.onTap,
-    this.selectedBg = AppColors.secondarySurface,
-    this.selectedFg = AppColors.secondary,
-    this.selectedBorder = AppColors.secondary,
-    this.expandWidth = true,
     this.compactHorizontalPadding = false,
   });
 
   final String label;
   final bool selected;
   final VoidCallback onTap;
-  final Color selectedBg;
-  final Color selectedFg;
-  final Color selectedBorder;
-  final bool expandWidth;
   final bool compactHorizontalPadding;
 
   @override
   Widget build(BuildContext context) {
-    final bgColor = selected ? selectedBg : AppColors.surface;
-    final borderColor = selected ? selectedBorder : AppColors.border;
-    final textColor = selected ? selectedFg : AppColors.textPrimary;
+    final bgColor = selected ? AppColors.primarySurface : AppColors.surface;
+    final borderColor = selected ? AppColors.primaryButton : AppColors.border;
+    final textColor = selected
+        ? AppColors.primaryButton
+        : AppColors.textPrimary;
 
     return Semantics(
       button: true,
@@ -1092,20 +1167,25 @@ class _StableChipTile extends StatelessWidget {
           child: ConstrainedBox(
             constraints: const BoxConstraints(minHeight: 46),
             child: Container(
-              width: expandWidth ? double.infinity : null,
+              width: double.infinity,
               alignment: Alignment.center,
               padding: EdgeInsets.symmetric(
-                horizontal: compactHorizontalPadding ? 4 : 12,
+                horizontal: compactHorizontalPadding ? 4 : 10,
                 vertical: 10,
               ),
-              child: Text(
-                label,
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 13.5,
-                  fontWeight: FontWeight.w600,
-                  color: textColor,
-                  fontFeatures: const [FontFeature.tabularFigures()],
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  softWrap: false,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w600,
+                    color: textColor,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
                 ),
               ),
             ),

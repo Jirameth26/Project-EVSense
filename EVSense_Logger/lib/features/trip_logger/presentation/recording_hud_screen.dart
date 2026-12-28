@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:evsense/core/constants/app_colors.dart';
-import 'package:evsense/core/constants/breakpoints.dart';
 import 'package:evsense/core/utils/geo_utils.dart';
 import 'package:evsense/core/utils/number_format_utils.dart';
 import 'package:evsense/core/widgets/hold_to_confirm_button.dart';
@@ -27,8 +26,9 @@ class RecordingHudScreen extends ConsumerWidget {
   }
 
   Future<void> _handleStopConfirmed(BuildContext context, WidgetRef ref) async {
-    final tripId =
-        await ref.read(tripRecorderProvider.notifier).stopTripForEndForm();
+    final tripId = await ref
+        .read(tripRecorderProvider.notifier)
+        .stopTripForEndForm();
     if (!context.mounted) return;
     if (tripId != null) {
       context.go('/end-trip/$tripId');
@@ -80,8 +80,8 @@ class RecordingHudScreen extends ConsumerWidget {
               Card(
                 color: AppColors.warningSurface,
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14),
-                  side: const BorderSide(color: AppColors.warning, width: 1.5),
+                  borderRadius: BorderRadius.circular(AppColors.cardRadius),
+                  side: const BorderSide(color: AppColors.warning, width: 1),
                 ),
                 child: const Padding(
                   padding: EdgeInsets.all(14),
@@ -130,46 +130,14 @@ class RecordingHudScreen extends ConsumerWidget {
                 ],
               ),
             ],
-            const SizedBox(height: 12),
-            LayoutBuilder(
-              builder: (context, constraints) {
-                final isWide = AppBreakpoints.isExpanded(constraints.maxWidth);
-                final timeCard = _PrimaryMetricCard(
-                  label: 'เวลาที่ผ่านไป',
-                  value: formatDuration(state.elapsedSec),
-                  unit: 'HH:MM:SS',
-                  accentColor: AppColors.textPrimary,
-                );
-                final distanceCard = _PrimaryMetricCard(
-                  label: 'ระยะทาง GPS สะสม',
-                  value: state.gpsDistanceKm.toStringAsFixed(2),
-                  unit: 'กิโลเมตร',
-                  accentColor: AppColors.primary,
-                );
-
-                if (isWide) {
-                  return Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(child: timeCard),
-                      const SizedBox(width: 12),
-                      Expanded(child: distanceCard),
-                    ],
-                  );
-                }
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    timeCard,
-                    const SizedBox(height: 12),
-                    distanceCard,
-                  ],
-                );
-              },
+            const SizedBox(height: 10),
+            _PrimaryHeroMetricCard(
+              distanceValue: state.gpsDistanceKm.toStringAsFixed(1),
+              elapsedValue: formatDuration(state.elapsedSec),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 10),
             _LiveTelemetryGrid(state: state),
-            const SizedBox(height: 18),
+            const SizedBox(height: 14),
             if (state.isRecording || isStopping) ...[
               HoldToConfirmButton(
                 key: const ValueKey('hud_hold_stop_button'),
@@ -178,18 +146,18 @@ class RecordingHudScreen extends ConsumerWidget {
                     : 'หยุดบันทึกและปิดทริป',
                 subtitle: 'กดค้างไว้ 2 วินาที เพื่อหยุดบันทึก',
                 icon: Icons.stop_circle_rounded,
-                backgroundColor: AppColors.danger,
+                backgroundColor: const Color(0xFFDC2626),
                 foregroundColor: Colors.white,
                 enabled: !isStopping,
                 onConfirmed: () => _handleStopConfirmed(context, ref),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 10),
               HoldToConfirmButton(
                 key: const ValueKey('hud_hold_abort_button'),
                 label: 'ยกเลิกทริป',
                 subtitle: 'กดค้างไว้ 2 วินาที เพื่อยกเลิกทริปนี้',
                 icon: Icons.cancel_outlined,
-                backgroundColor: AppColors.danger,
+                backgroundColor: const Color(0xFFDC2626),
                 outlined: true,
                 enabled: !isStopping,
                 onConfirmed: () => _handleAbortConfirmed(context, ref),
@@ -235,108 +203,168 @@ class _GpsStatusHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final (Color color, Color bg, IconData icon, String label) =
-        switch (state.gpsProviderStatus) {
+    final (
+      Color color,
+      Color bg,
+      IconData icon,
+      String label,
+    ) = switch (state.gpsProviderStatus) {
       GpsProviderStatus.ok => (
-          AppColors.primary,
-          AppColors.primarySurface,
-          Icons.gps_fixed_rounded,
-          'GPS พร้อม (${state.accuracyM?.toStringAsFixed(1) ?? '-'} ม.)',
-        ),
+        AppColors.primaryDark,
+        AppColors.primarySurface,
+        Icons.gps_fixed_rounded,
+        'GPS พร้อม (${state.accuracyM?.toStringAsFixed(0) ?? '-'} ม.)',
+      ),
       GpsProviderStatus.lowAccuracy => (
-          AppColors.warning,
-          AppColors.warningSurface,
-          Icons.gps_not_fixed_rounded,
-          'GPS LOW_ACCURACY (${state.accuracyM?.toStringAsFixed(1) ?? '-'} ม.)',
-        ),
+        AppColors.warningDark,
+        AppColors.warningSurface,
+        Icons.gps_not_fixed_rounded,
+        'GPS LOW_ACCURACY (${state.accuracyM?.toStringAsFixed(0) ?? '-'} ม.)',
+      ),
       _ => (
-          AppColors.danger,
-          AppColors.dangerSurface,
-          Icons.gps_off_rounded,
-          'กำลังรอสัญญาณ GPS (NO_FIX)',
-        ),
+        AppColors.dangerDark,
+        AppColors.dangerSurface,
+        Icons.gps_off_rounded,
+        'กำลังรอสัญญาณ GPS (NO_FIX)',
+      ),
     };
 
-    return Card(
-      color: bg,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(14),
-        side: BorderSide(color: color, width: 1.5),
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(AppColors.cardRadius),
       ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-        child: Row(
-          children: [
-            Icon(icon, color: color, size: 24),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Text(
-                label,
-                style: TextStyle(
-                  color: color,
-                  fontSize: 15.5,
-                  fontWeight: FontWeight.w700,
-                  fontFeatures: const [FontFeature.tabularFigures()],
-                ),
+      child: Row(
+        children: [
+          Icon(icon, color: color, size: 22),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: color,
+                fontSize: 15,
+                fontWeight: FontWeight.w700,
+                fontFeatures: const [FontFeature.tabularFigures()],
               ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
 }
 
-class _PrimaryMetricCard extends StatelessWidget {
-  const _PrimaryMetricCard({
-    required this.label,
-    required this.value,
-    required this.unit,
-    required this.accentColor,
+class _PrimaryHeroMetricCard extends StatelessWidget {
+  const _PrimaryHeroMetricCard({
+    required this.distanceValue,
+    required this.elapsedValue,
   });
 
-  final String label;
-  final String value;
-  final String unit;
-  final Color accentColor;
+  final String distanceValue;
+  final String elapsedValue;
 
   @override
   Widget build(BuildContext context) {
     return Card(
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
+        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              label,
+              'ระยะทาง GPS สะสม',
               style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    fontWeight: FontWeight.w600,
-                  ),
-            ),
-            const SizedBox(height: 6),
-            FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: Alignment.centerLeft,
-              child: Text(
-                value,
-                style: TextStyle(
-                  fontSize: 44,
-                  height: 1.1,
-                  fontWeight: FontWeight.w700,
-                  color: accentColor,
-                  fontFeatures: const [FontFeature.tabularFigures()],
-                ),
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
               ),
             ),
             const SizedBox(height: 2),
-            Text(
-              unit,
-              style: const TextStyle(
-                color: AppColors.textSecondary,
-                fontSize: 13,
-                fontWeight: FontWeight.w500,
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.baseline,
+                textBaseline: TextBaseline.alphabetic,
+                children: [
+                  Text(
+                    distanceValue,
+                    style: const TextStyle(
+                      fontSize: 58,
+                      height: 1.05,
+                      letterSpacing: -1.0,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.primaryDark,
+                      fontFeatures: [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  const Text(
+                    'กม.',
+                    style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                ],
               ),
+            ),
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 10),
+              child: Divider(height: 1),
+            ),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              crossAxisAlignment: CrossAxisAlignment.baseline,
+              textBaseline: TextBaseline.alphabetic,
+              children: [
+                Flexible(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'เวลาที่ผ่านไป',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const Text(
+                        'HH:MM:SS',
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Flexible(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerRight,
+                    child: Text(
+                      elapsedValue,
+                      maxLines: 1,
+                      style: const TextStyle(
+                        fontSize: 34,
+                        height: 1.05,
+                        letterSpacing: -1.0,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.textPrimary,
+                        fontFeatures: [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                  ),
+                ),
+              ],
             ),
           ],
         ),
@@ -352,57 +380,153 @@ class _LiveTelemetryGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final speedKmhText = state.speedKmh != null
-        ? '${state.speedKmh!.toStringAsFixed(1)} กม./ชม.'
-        : '— กม./ชม.';
+    final speedText = state.speedKmh != null
+        ? state.speedKmh!.toStringAsFixed(0)
+        : '—';
     final accelText = !state.isGyroAvailable
-        ? 'NULL (ไม่มี Gyro)'
+        ? 'NULL'
         : state.accelMagRms != null
-            ? '${state.accelMagRms!.toStringAsFixed(3)} m/s²'
-            : 'รอค่าเซ็นเซอร์...';
+        ? state.accelMagRms!.toStringAsFixed(2)
+        : '...';
+    final gpsOk = state.gpsProviderStatus == GpsProviderStatus.ok;
 
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                child: _SmallMetricCard(
+                  icon: Icons.speed_rounded,
+                  label: 'ความเร็ว',
+                  value: speedText,
+                  unit: 'กม./ชม.',
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: _SmallMetricCard(
+                  icon: Icons.vibration_rounded,
+                  label: 'แรงสั่นสะเทือน',
+                  value: accelText,
+                  unit: 'Accel RMS (m/s²)',
+                  valueColor: state.isGyroAvailable
+                      ? AppColors.textPrimary
+                      : AppColors.warningDark,
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+        Container(
+          key: const ValueKey('hud_status_bar'),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          decoration: BoxDecoration(
+            color: AppColors.surface,
+            borderRadius: BorderRadius.circular(16),
+            boxShadow: AppColors.cardShadow,
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: _StatusItem(
+                  label: 'GPS',
+                  value: gpsOk ? 'OK' : '!',
+                  color: gpsOk ? AppColors.primaryDark : AppColors.warningDark,
+                ),
+              ),
+              Expanded(
+                child: _StatusItem(
+                  label: 'Accel',
+                  value: state.isGyroAvailable ? 'OK' : 'NULL',
+                  color: state.isGyroAvailable
+                      ? AppColors.primaryDark
+                      : AppColors.warningDark,
+                ),
+              ),
+              Expanded(
+                flex: 2,
+                child: _StatusItem(
+                  label: 'บันทึกข้อมูลแล้ว',
+                  value:
+                      '${state.savedPointCount} จุด (+${state.pendingPointCount})',
+                  color: AppColors.textPrimary,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _SmallMetricCard extends StatelessWidget {
+  const _SmallMetricCard({
+    required this.icon,
+    required this.label,
+    required this.value,
+    required this.unit,
+    this.valueColor = AppColors.textPrimary,
+  });
+
+  final IconData icon;
+  final String label;
+  final String value;
+  final String unit;
+  final Color valueColor;
+
+  @override
+  Widget build(BuildContext context) {
     return Card(
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(14),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              'ข้อมูลการบันทึกสด',
-              style: Theme.of(context).textTheme.titleMedium,
+            Row(
+              children: [
+                Icon(icon, size: 16, color: AppColors.textSecondary),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w500,
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                ),
+              ],
             ),
-            const SizedBox(height: 2),
-            const Text(
-              'เซ็นเซอร์ • SQLite (ทุก 5 วิ)',
-              style: TextStyle(
+            const SizedBox(height: 6),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(
+                value,
+                maxLines: 1,
+                style: TextStyle(
+                  fontSize: 30,
+                  height: 1.1,
+                  fontWeight: FontWeight.w700,
+                  color: valueColor,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              ),
+            ),
+            Text(
+              unit,
+              style: const TextStyle(
                 fontSize: 12,
                 color: AppColors.textSecondary,
               ),
-            ),
-            const SizedBox(height: 14),
-            _HudInfoRow(
-              icon: Icons.speed_rounded,
-              label: 'ความเร็วปัจจุบัน',
-              value: speedKmhText,
-            ),
-            const Divider(height: 18),
-            _HudInfoRow(
-              icon: Icons.vibration_rounded,
-              label: 'แรงสั่นสะเทือน',
-              subLabel: 'Accelerometer RMS',
-              value: accelText,
-              valueColor: state.isGyroAvailable
-                  ? AppColors.textPrimary
-                  : AppColors.warning,
-            ),
-            const Divider(height: 18),
-            _HudInfoRow(
-              icon: Icons.storage_rounded,
-              label: 'บันทึกข้อมูลแล้ว',
-              subLabel: 'SQLite',
-              value: '${state.savedPointCount} จุด',
-              subValue: '(รอ Flush ${state.pendingPointCount})',
-              valueColor: AppColors.primary,
             ),
           ],
         ),
@@ -411,86 +535,45 @@ class _LiveTelemetryGrid extends StatelessWidget {
   }
 }
 
-class _HudInfoRow extends StatelessWidget {
-  const _HudInfoRow({
-    required this.icon,
+class _StatusItem extends StatelessWidget {
+  const _StatusItem({
     required this.label,
-    this.subLabel,
     required this.value,
-    this.subValue,
-    this.valueColor,
+    required this.color,
   });
 
-  final IconData icon;
   final String label;
-  final String? subLabel;
   final String value;
-  final String? subValue;
-  final Color? valueColor;
+  final Color color;
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Padding(
-          padding: const EdgeInsets.only(top: 2),
-          child: Icon(icon, size: 19, color: AppColors.textSecondary),
-        ),
-        const SizedBox(width: 8),
-        Expanded(
-          flex: 3,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                label,
-                style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                      fontWeight: FontWeight.w600,
-                      fontSize: 14.5,
-                    ),
-              ),
-              if (subLabel != null)
-                Text(
-                  subLabel!,
-                  style: const TextStyle(
-                    fontSize: 11.5,
-                    color: AppColors.textSecondary,
-                  ),
-                ),
-            ],
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            label,
+            maxLines: 1,
+            style: const TextStyle(
+              fontSize: 12,
+              color: AppColors.textSecondary,
+            ),
           ),
-        ),
-        const SizedBox(width: 8),
-        Expanded(
-          flex: 2,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Text(
-                value,
-                textAlign: TextAlign.end,
-                style: TextStyle(
-                  fontWeight: FontWeight.w700,
-                  fontSize: 14.5,
-                  color: valueColor ?? AppColors.textPrimary,
-                  fontFeatures: const [FontFeature.tabularFigures()],
-                ),
-              ),
-              if (subValue != null)
-                Text(
-                  subValue!,
-                  textAlign: TextAlign.end,
-                  style: const TextStyle(
-                    fontSize: 11.5,
-                    color: AppColors.textSecondary,
-                    fontFeatures: [FontFeature.tabularFigures()],
-                  ),
-                ),
-            ],
+          const SizedBox(width: 4),
+          Text(
+            value,
+            maxLines: 1,
+            style: TextStyle(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w700,
+              color: color,
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }

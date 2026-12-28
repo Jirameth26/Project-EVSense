@@ -20,7 +20,7 @@ class StatusBadge extends StatelessWidget {
   Widget build(BuildContext context) {
     final (Color fg, Color bg, Color border) = switch (tone) {
       StatusTone.success => (
-          AppColors.primary,
+          AppColors.primaryDark,
           AppColors.primarySurface,
           AppColors.primary,
         ),
@@ -30,12 +30,12 @@ class StatusBadge extends StatelessWidget {
           AppColors.secondary,
         ),
       StatusTone.warning => (
-          AppColors.warning,
+          AppColors.warningDark,
           AppColors.warningSurface,
           AppColors.warning,
         ),
       StatusTone.danger => (
-          AppColors.danger,
+          AppColors.dangerDark,
           AppColors.dangerSurface,
           AppColors.danger,
         ),

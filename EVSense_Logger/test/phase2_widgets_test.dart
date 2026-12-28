@@ -227,7 +227,7 @@ void main() {
       expect(find.text('ผู้ขับ: D01'), findsOneWidget);
       expect(find.text('กรอก % แบตและเลขไมล์จากหน้าจอรถ'), findsOneWidget);
       expect(find.text('เลขไมล์ทริปล่าสุด: 12,475 กม.'), findsOneWidget);
-      expect(find.text('เช่น 12475'), findsOneWidget);
+      expect(find.text('12475'), findsOneWidget);
       expect(find.text('เริ่มบันทึกทริป'), findsOneWidget);
 
       // Open driver sheet and edit D01's nickname.
@@ -322,7 +322,7 @@ void main() {
 
         // Dynamic hints: 82 - 10 = 72, 12450 + 20 = 12470 (no commas, no .0).
         expect(find.text('เช่น 72'), findsOneWidget);
-        expect(find.text('เช่น 12470'), findsOneWidget);
+        expect(find.text('12470'), findsOneWidget);
 
         // Tap Save with empty fields to trigger validation errors.
         final saveBtn = find.byKey(const ValueKey('save_trip_button'));
@@ -387,17 +387,17 @@ void main() {
         expect(find.textContaining('ผู้ขับ: พ่อ'), findsOneWidget);
         expect(find.text('เริ่มต้น: 82% • 12,450 กม.'), findsOneWidget);
 
-        // Default drive mode is Eco (green), default env is ปกติ (blue).
+        // All 1-Tap Chips use unified Deep Emerald selection tone.
         expect(
           _chipBackgroundColor(tester, const ValueKey('chip_drive_ECO')),
           AppColors.primarySurface,
         );
         expect(
           _chipBackgroundColor(tester, const ValueKey('chip_env_NORMAL')),
-          AppColors.secondarySurface,
+          AppColors.primarySurface,
         );
 
-        // Switch to Normal (blue) then Sport (red).
+        // Switch to Normal then Sport.
         await tester.ensureVisible(
           find.byKey(const ValueKey('chip_drive_NORMAL')),
         );
@@ -405,14 +405,14 @@ void main() {
         await tester.pumpAndSettle();
         expect(
           _chipBackgroundColor(tester, const ValueKey('chip_drive_NORMAL')),
-          AppColors.secondarySurface,
+          AppColors.primarySurface,
         );
 
         await tester.tap(find.byKey(const ValueKey('chip_drive_SPORT')));
         await tester.pumpAndSettle();
         expect(
           _chipBackgroundColor(tester, const ValueKey('chip_drive_SPORT')),
-          AppColors.dangerSurface,
+          AppColors.primarySurface,
         );
 
         // Environment auto-toggle: selecting ฝนตก clears ปกติ.
@@ -421,7 +421,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(
           _chipBackgroundColor(tester, const ValueKey('chip_env_RAIN')),
-          AppColors.secondarySurface,
+          AppColors.primarySurface,
         );
         expect(
           _chipBackgroundColor(tester, const ValueKey('chip_env_NORMAL')),
@@ -433,7 +433,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(
           _chipBackgroundColor(tester, const ValueKey('chip_env_NORMAL')),
-          AppColors.secondarySurface,
+          AppColors.primarySurface,
         );
         expect(
           _chipBackgroundColor(tester, const ValueKey('chip_env_RAIN')),
@@ -516,26 +516,26 @@ void main() {
 
         // Clamped SoC hint (5 - 10 -> 0) and Odo hint (10000 + 20 -> 10020).
         expect(find.text('เช่น 0'), findsOneWidget);
-        expect(find.text('เช่น 10020'), findsOneWidget);
+        expect(find.text('10020'), findsOneWidget);
 
-        // Persisted 3 categories are restored.
+        // Persisted 3 categories are restored (unified Deep Emerald tone).
         expect(
           _chipBackgroundColor(tester, const ValueKey('chip_drive_SPORT')),
-          AppColors.dangerSurface,
+          AppColors.primarySurface,
         );
         expect(
           _chipBackgroundColor(tester, const ValueKey('chip_ac_COLD')),
-          AppColors.secondarySurface,
+          AppColors.primarySurface,
         );
         expect(
           _chipBackgroundColor(tester, const ValueKey('chip_pax_5')),
-          AppColors.secondarySurface,
+          AppColors.primarySurface,
         );
 
         // Environment ALWAYS resets to ปกติ on every new trip.
         expect(
           _chipBackgroundColor(tester, const ValueKey('chip_env_NORMAL')),
-          AppColors.secondarySurface,
+          AppColors.primarySurface,
         );
         expect(
           _chipBackgroundColor(tester, const ValueKey('chip_env_RAIN')),

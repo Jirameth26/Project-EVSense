@@ -101,18 +101,17 @@ class _HoldToConfirmButtonState extends State<HoldToConfirmButton>
   @override
   Widget build(BuildContext context) {
     final effectiveBg = widget.outlined
-        ? AppColors.surface
+        ? AppColors.dangerSurface
         : (widget.enabled
-            ? widget.backgroundColor
-            : widget.backgroundColor.withValues(alpha: 0.45));
+              ? widget.backgroundColor
+              : widget.backgroundColor.withValues(alpha: 0.45));
     final effectiveFg = widget.outlined
-        ? (widget.enabled
-            ? widget.backgroundColor
-            : AppColors.textSecondary)
+        ? (widget.enabled ? widget.backgroundColor : AppColors.textSecondary)
         : widget.foregroundColor;
-    final effectiveProgress = widget.progressColor ??
+    final effectiveProgress =
+        widget.progressColor ??
         (widget.outlined
-            ? widget.backgroundColor.withValues(alpha: 0.18)
+            ? widget.backgroundColor.withValues(alpha: 0.16)
             : Colors.black.withValues(alpha: 0.24));
 
     return Semantics(
@@ -125,23 +124,24 @@ class _HoldToConfirmButtonState extends State<HoldToConfirmButton>
         onTapUp: widget.enabled ? (_) => _cancelHold() : null,
         onTapCancel: widget.enabled ? _cancelHold : null,
         child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 58),
+          constraints: const BoxConstraints(minHeight: 54),
           child: ClipRRect(
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(16),
             child: AnimatedBuilder(
               animation: _controller,
               builder: (context, child) {
                 final progress = _controller.value;
                 return Container(
+                  width: double.infinity,
                   decoration: BoxDecoration(
                     color: effectiveBg,
-                    borderRadius: BorderRadius.circular(14),
+                    borderRadius: BorderRadius.circular(16),
                     border: widget.outlined
                         ? Border.all(
                             color: widget.enabled
-                                ? widget.backgroundColor
+                                ? const Color(0xFFFCA5A5)
                                 : AppColors.border,
-                            width: 1.6,
+                            width: 1.4,
                           )
                         : null,
                   ),
@@ -158,7 +158,7 @@ class _HoldToConfirmButtonState extends State<HoldToConfirmButton>
                       Padding(
                         padding: const EdgeInsets.symmetric(
                           horizontal: 16,
-                          vertical: 14,
+                          vertical: 8,
                         ),
                         child: Column(
                           mainAxisSize: MainAxisSize.min,

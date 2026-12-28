@@ -42,9 +42,8 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
     final message = result.wasMarkedExported
         ? 'ส่งออก ${result.tripIds.length} ทริปเรียบร้อยแล้ว'
         : 'สร้างไฟล์ .zip แล้ว (ยกเลิกการแชร์)';
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message)),
-    );
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
   }
 
   Future<void> _confirmDeleteTrip(Trip trip, String driverLabel) async {
@@ -93,12 +92,15 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
     final state = ref.watch(tripHistoryProvider);
     final notifier = ref.read(tripHistoryProvider.notifier);
     final visibleTrips = state.filteredTrips;
-    final selectableVisibleTrips =
-        visibleTrips.where((t) => t.status == 'COMPLETED').toList();
+    final selectableVisibleTrips = visibleTrips
+        .where((t) => t.status == 'COMPLETED')
+        .toList();
     final unexportedCount = state.unexportedTrips.length;
-    final allVisibleSelected = selectableVisibleTrips.isNotEmpty &&
-        selectableVisibleTrips
-            .every((t) => state.selectedTripIds.contains(t.tripId));
+    final allVisibleSelected =
+        selectableVisibleTrips.isNotEmpty &&
+        selectableVisibleTrips.every(
+          (t) => state.selectedTripIds.contains(t.tripId),
+        );
 
     return ResponsiveScaffold(
       scrollable: false,
@@ -154,7 +156,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                       child: FilledButton.icon(
                         key: const ValueKey('export_selected_trips_button'),
                         style: FilledButton.styleFrom(
-                          backgroundColor: AppColors.secondary,
+                          backgroundColor: AppColors.primaryButton,
                           minimumSize: const Size(0, 52),
                         ),
                         onPressed: state.selectedTrips.isEmpty
@@ -186,7 +188,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
               FilledButton.icon(
                 key: const ValueKey('quick_export_unexported_button'),
                 style: FilledButton.styleFrom(
-                  backgroundColor: AppColors.secondary,
+                  backgroundColor: AppColors.primaryButton,
                   minimumSize: const Size(0, 54),
                 ),
                 onPressed: () => _exportTrips(state.unexportedTrips),
@@ -234,8 +236,8 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                     label: 'คุณภาพดี (VALID)',
                     selected: state.activeFilter == TripHistoryFilter.valid,
                     selectedBg: AppColors.primarySurface,
-                    selectedFg: AppColors.primary,
-                    selectedBorder: AppColors.primary,
+                    selectedFg: AppColors.primaryButton,
+                    selectedBorder: AppColors.primaryButton,
                     compactHorizontalPadding: true,
                     minHeight: 42,
                     fontSize: 13,
@@ -277,8 +279,9 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                   trip: visibleTrips[i],
                   driverLabel: state.driverLabelFor(visibleTrips[i].driverId),
                   isSelectionMode: state.isSelectionMode,
-                  isSelected:
-                      state.selectedTripIds.contains(visibleTrips[i].tripId),
+                  isSelected: state.selectedTripIds.contains(
+                    visibleTrips[i].tripId,
+                  ),
                   onTap: () {
                     if (state.isSelectionMode) {
                       if (visibleTrips[i].status == 'COMPLETED') {
@@ -290,8 +293,8 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                   },
                   onLongPress: visibleTrips[i].status == 'COMPLETED'
                       ? () => notifier.enterSelectionMode(
-                            initialTripId: visibleTrips[i].tripId,
-                          )
+                          initialTripId: visibleTrips[i].tripId,
+                        )
                       : null,
                   onDelete: () => _confirmDeleteTrip(
                     visibleTrips[i],
@@ -321,8 +324,10 @@ class _ProgressSummaryCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final progress = (validCount / HistoryScreen.targetValidTrips)
-        .clamp(0.0, 1.0);
+    final progress = (validCount / HistoryScreen.targetValidTrips).clamp(
+      0.0,
+      1.0,
+    );
 
     return Card(
       child: Padding(
@@ -358,11 +363,26 @@ class _ProgressSummaryCard extends StatelessWidget {
             const SizedBox(height: 10),
             ClipRRect(
               borderRadius: BorderRadius.circular(999),
-              child: LinearProgressIndicator(
-                value: progress,
-                minHeight: 8,
-                backgroundColor: AppColors.border,
-                color: AppColors.primary,
+              child: SizedBox(
+                height: 10,
+                child: Stack(
+                  children: [
+                    const Positioned.fill(
+                      child: ColoredBox(color: AppColors.border),
+                    ),
+                    FractionallySizedBox(
+                      widthFactor: progress,
+                      child: const DecoratedBox(
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            colors: [Color(0xFF34D399), AppColors.primary],
+                          ),
+                        ),
+                        child: SizedBox.expand(),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
             const SizedBox(height: 6),
@@ -406,125 +426,178 @@ class _TripHistoryCard extends StatelessWidget {
     final distanceText = trip.odoDistanceKm != null
         ? NumberFormatUtils.formatOdo(trip.odoDistanceKm!)
         : (trip.gpsDistanceKm != null
-            ? '${NumberFormatUtils.formatCompact(trip.gpsDistanceKm!)} กม. (GPS)'
-            : '—');
+              ? '${NumberFormatUtils.formatCompact(trip.gpsDistanceKm!)} กม. (GPS)'
+              : '—');
 
     final deltaSoc = trip.deltaSoc;
     final deltaSocText = deltaSoc == null
         ? '—'
         : deltaSoc >= 0
-            ? '-${NumberFormatUtils.formatSoc(deltaSoc)}'
-            : '+${NumberFormatUtils.formatSoc(deltaSoc.abs())}';
+        ? '-${NumberFormatUtils.formatSoc(deltaSoc)}'
+        : '+${NumberFormatUtils.formatSoc(deltaSoc.abs())}';
 
     final kwhText = trip.calcKwh100km != null
         ? '${NumberFormatUtils.formatCompact(trip.calcKwh100km!, maxDecimals: 2)} kWh/100km'
         : '—';
 
     final pointsText = '${NumberFormat('#,##0').format(trip.pointCount)} จุด';
-    final hasPhotos = (trip.startPhotoPath?.isNotEmpty ?? false) ||
+    final hasPhotos =
+        (trip.startPhotoPath?.isNotEmpty ?? false) ||
         (trip.endPhotoPath?.isNotEmpty ?? false);
 
+    final accentColor = _accentColorFor(trip);
+
     return Card(
+      clipBehavior: Clip.antiAlias,
       color: isSelected ? AppColors.secondarySurface : AppColors.surface,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(14),
-        side: BorderSide(
-          color: isSelected ? AppColors.secondary : AppColors.border,
-          width: isSelected ? 1.6 : 1,
-        ),
+        borderRadius: BorderRadius.circular(AppColors.cardRadius),
+        side: isSelected
+            ? const BorderSide(color: AppColors.secondary, width: 1.6)
+            : BorderSide.none,
       ),
-      child: InkWell(
-        key: ValueKey('trip_card_${trip.tripId}'),
-        borderRadius: BorderRadius.circular(14),
-        onTap: (isSelectionMode && !isSelectable) ? null : onTap,
-        onLongPress: onLongPress,
-        child: Opacity(
-          opacity: (isSelectionMode && !isSelectable) ? 0.55 : 1.0,
-          child: Padding(
-            padding: const EdgeInsets.all(14),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.center,
+      child: Stack(
+        children: [
+          Positioned(
+            left: 0,
+            top: 0,
+            bottom: 0,
+            width: 5,
+            child: ColoredBox(
+              key: ValueKey('trip_accent_${trip.tripId}'),
+              color: accentColor,
+            ),
+          ),
+          InkWell(
+            key: ValueKey('trip_card_${trip.tripId}'),
+            onTap: (isSelectionMode && !isSelectable) ? null : onTap,
+            onLongPress: onLongPress,
+            child: Opacity(
+              opacity: (isSelectionMode && !isSelectable) ? 0.55 : 1.0,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(19, 14, 14, 14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    if (isSelectionMode && isSelectable) ...[
-                      Checkbox(
-                        key: ValueKey('trip_checkbox_${trip.tripId}'),
-                        value: isSelected,
-                        onChanged: (_) => onTap(),
-                        activeColor: AppColors.secondary,
-                        visualDensity: VisualDensity.compact,
-                      ),
-                      const SizedBox(width: 4),
-                    ],
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.center,
                       children: [
-                        Text(
-                          _formatLocalDateTime(trip),
-                          style: const TextStyle(
-                            fontWeight: FontWeight.w700,
-                            fontSize: 15,
-                            color: AppColors.textPrimary,
-                            fontFeatures: [FontFeature.tabularFigures()],
+                        if (isSelectionMode && isSelectable) ...[
+                          Checkbox(
+                            key: ValueKey('trip_checkbox_${trip.tripId}'),
+                            value: isSelected,
+                            onChanged: (_) => onTap(),
+                            activeColor: AppColors.secondary,
+                            visualDensity: VisualDensity.compact,
                           ),
-                        ),
-                        const SizedBox(height: 2),
-                        Row(
-                          children: [
-                            const Icon(
-                              Icons.person_outline_rounded,
-                              size: 15,
-                              color: AppColors.textSecondary,
-                            ),
-                            const SizedBox(width: 4),
-                            Flexible(
-                              child: Text(
-                                driverLabel,
-                                overflow: TextOverflow.ellipsis,
+                          const SizedBox(width: 4),
+                        ],
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                _formatLocalDateTime(trip),
                                 style: const TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w500,
-                                  color: AppColors.textSecondary,
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 15,
+                                  color: AppColors.textPrimary,
+                                  fontFeatures: [FontFeature.tabularFigures()],
                                 ),
                               ),
-                            ),
-                            if (hasPhotos) ...[
-                              const SizedBox(width: 8),
-                              const Icon(
-                                Icons.photo_camera_outlined,
-                                size: 15,
-                                color: AppColors.secondary,
+                              const SizedBox(height: 2),
+                              Row(
+                                children: [
+                                  const Icon(
+                                    Icons.person_outline_rounded,
+                                    size: 15,
+                                    color: AppColors.textSecondary,
+                                  ),
+                                  const SizedBox(width: 4),
+                                  Flexible(
+                                    child: Text(
+                                      driverLabel,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w500,
+                                        color: AppColors.textSecondary,
+                                      ),
+                                    ),
+                                  ),
+                                  if (hasPhotos) ...[
+                                    const SizedBox(width: 8),
+                                    const Icon(
+                                      Icons.photo_camera_outlined,
+                                      size: 15,
+                                      color: AppColors.secondary,
+                                    ),
+                                  ],
+                                ],
                               ),
                             ],
-                          ],
+                          ),
                         ),
+                        if (!isSelectionMode)
+                          IconButton(
+                            key: ValueKey('delete_trip_${trip.tripId}'),
+                            tooltip: 'ลบทริป',
+                            onPressed: onDelete,
+                            icon: const Icon(
+                              Icons.delete_outline_rounded,
+                              color: AppColors.textSecondary,
+                            ),
+                          ),
                       ],
                     ),
-                  ),
-                  if (!isSelectionMode)
-                    IconButton(
-                      key: ValueKey('delete_trip_${trip.tripId}'),
-                      tooltip: 'ลบทริป',
-                      onPressed: onDelete,
-                      icon: const Icon(
-                        Icons.delete_outline_rounded,
-                        color: AppColors.textSecondary,
-                      ),
-                    ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              LayoutBuilder(
-                builder: (context, constraints) {
-                  final isCompact =
-                      AppBreakpoints.isCompact(constraints.maxWidth);
-                  if (isCompact) {
-                    return Column(
-                      children: [
-                        Row(
+                    const SizedBox(height: 10),
+                    LayoutBuilder(
+                      builder: (context, constraints) {
+                        final isCompact = AppBreakpoints.isCompact(
+                          constraints.maxWidth,
+                        );
+                        if (isCompact) {
+                          return Column(
+                            children: [
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: _MetricCell(
+                                      label: 'ระยะทาง',
+                                      value: distanceText,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: _MetricCell(
+                                      label: 'แบตที่ใช้',
+                                      value: deltaSocText,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 8),
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: _MetricCell(
+                                      label: 'อัตราสิ้นเปลือง',
+                                      value: kwhText,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: _MetricCell(
+                                      label: 'จุด GPS',
+                                      value: pointsText,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          );
+                        }
+                        return Row(
                           children: [
                             Expanded(
                               child: _MetricCell(
@@ -539,12 +612,9 @@ class _TripHistoryCard extends StatelessWidget {
                                 value: deltaSocText,
                               ),
                             ),
-                          ],
-                        ),
-                        const SizedBox(height: 8),
-                        Row(
-                          children: [
+                            const SizedBox(width: 8),
                             Expanded(
+                              flex: 2,
                               child: _MetricCell(
                                 label: 'อัตราสิ้นเปลือง',
                                 value: kwhText,
@@ -558,88 +628,49 @@ class _TripHistoryCard extends StatelessWidget {
                               ),
                             ),
                           ],
-                        ),
+                        );
+                      },
+                    ),
+                    const SizedBox(height: 10),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: [
+                        if (trip.status == 'ABORTED')
+                          const StatusBadge(
+                            label: 'ABORTED',
+                            tone: StatusTone.danger,
+                          )
+                        else ...[
+                          for (final flag in trip.qualityFlags)
+                            StatusBadge(label: flag, tone: _qualityTone(flag)),
+                          if (trip.isExported)
+                            const StatusBadge(
+                              label: 'ส่งออกแล้ว',
+                              tone: StatusTone.info,
+                              icon: Icons.check_circle_outline_rounded,
+                            )
+                          else
+                            const StatusBadge(
+                              label: 'ยังไม่ส่งออก',
+                              tone: StatusTone.neutral,
+                            ),
+                        ],
                       ],
-                    );
-                  }
-                  return Row(
-                    children: [
-                      Expanded(
-                        child: _MetricCell(
-                          label: 'ระยะทาง',
-                          value: distanceText,
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: _MetricCell(
-                          label: 'แบตที่ใช้',
-                          value: deltaSocText,
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        flex: 2,
-                        child: _MetricCell(
-                          label: 'อัตราสิ้นเปลือง',
-                          value: kwhText,
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: _MetricCell(
-                          label: 'จุด GPS',
-                          value: pointsText,
-                        ),
-                      ),
-                    ],
-                  );
-                },
-              ),
-              const SizedBox(height: 10),
-              Wrap(
-                spacing: 6,
-                runSpacing: 6,
-                children: [
-                  if (trip.status == 'ABORTED')
-                    const StatusBadge(
-                      label: 'ABORTED',
-                      tone: StatusTone.danger,
-                    )
-                  else ...[
-                    for (final flag in trip.qualityFlags)
-                      StatusBadge(
-                        label: flag,
-                        tone: _qualityTone(flag),
-                      ),
-                    if (trip.isExported)
-                      const StatusBadge(
-                        label: 'ส่งออกแล้ว',
-                        tone: StatusTone.info,
-                        icon: Icons.check_circle_outline_rounded,
-                      )
-                    else
-                      const StatusBadge(
-                        label: 'ยังไม่ส่งออก',
-                        tone: StatusTone.neutral,
-                      ),
+                    ),
                   ],
-                ],
+                ),
               ),
-            ],
+            ),
           ),
-        ),
-        ),
+        ],
       ),
     );
   }
 }
 
 class _MetricCell extends StatelessWidget {
-  const _MetricCell({
-    required this.label,
-    required this.value,
-  });
+  const _MetricCell({required this.label, required this.value});
 
   final String label;
   final String value;
@@ -650,7 +681,7 @@ class _MetricCell extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
       decoration: BoxDecoration(
         color: AppColors.background,
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(12),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -752,6 +783,15 @@ class _EmptyHistoryCard extends StatelessWidget {
   }
 }
 
+Color _accentColorFor(Trip trip) {
+  if (trip.status == 'ABORTED') return const Color(0xFFCBD5E1);
+  final flags = trip.qualityFlags;
+  if (flags.isEmpty || (flags.length == 1 && flags.first == 'VALID')) {
+    return AppColors.primary;
+  }
+  return AppColors.warning;
+}
+
 StatusTone _qualityTone(String flag) {
   return switch (flag) {
     'VALID' => StatusTone.success,
@@ -759,8 +799,7 @@ StatusTone _qualityTone(String flag) {
     'ODO_GPS_MISMATCH' ||
     'LOW_GPS_POINTS' ||
     'SHORT_TRIP' ||
-    'GPS_GAP' =>
-      StatusTone.warning,
+    'GPS_GAP' => StatusTone.warning,
     _ => StatusTone.neutral,
   };
 }

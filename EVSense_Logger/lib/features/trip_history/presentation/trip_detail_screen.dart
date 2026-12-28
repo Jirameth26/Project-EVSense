@@ -40,30 +40,29 @@ class TripDetailContext {
   final TripTelemetryDetailedStats stats;
 }
 
-final tripDetailContextProvider =
-    FutureProvider.autoDispose.family<TripDetailContext?, String>(
-  (ref, tripId) async {
-    final tripRepo = ref.watch(tripRepositoryProvider);
-    final vehicleRepo = ref.watch(vehicleRepositoryProvider);
-    final driverRepo = ref.watch(driverRepositoryProvider);
-    final telemetryRepo = ref.watch(telemetryRepositoryProvider);
+final tripDetailContextProvider = FutureProvider.autoDispose
+    .family<TripDetailContext?, String>((ref, tripId) async {
+      final tripRepo = ref.watch(tripRepositoryProvider);
+      final vehicleRepo = ref.watch(vehicleRepositoryProvider);
+      final driverRepo = ref.watch(driverRepositoryProvider);
+      final telemetryRepo = ref.watch(telemetryRepositoryProvider);
 
-    final trip = await tripRepo.getById(tripId);
-    if (trip == null) return null;
+      final trip = await tripRepo.getById(tripId);
+      if (trip == null) return null;
 
-    final vehicle = await vehicleRepo.getById(trip.vehicleId) ??
-        DefaultSeedData.omodaC5Ev2026MaxPlus;
-    final driver = await driverRepo.getById(trip.driverId);
-    final stats = await telemetryRepo.getDetailedStats(tripId);
+      final vehicle =
+          await vehicleRepo.getById(trip.vehicleId) ??
+          DefaultSeedData.omodaC5Ev2026MaxPlus;
+      final driver = await driverRepo.getById(trip.driverId);
+      final stats = await telemetryRepo.getDetailedStats(tripId);
 
-    return TripDetailContext(
-      trip: trip,
-      vehicle: vehicle,
-      driverLabel: driver?.uiLabel ?? trip.driverId,
-      stats: stats,
-    );
-  },
-);
+      return TripDetailContext(
+        trip: trip,
+        vehicle: vehicle,
+        driverLabel: driver?.uiLabel ?? trip.driverId,
+        stats: stats,
+      );
+    });
 
 class TripDetailScreen extends ConsumerStatefulWidget {
   const TripDetailScreen({super.key, required this.tripId});
@@ -142,8 +141,9 @@ class _TripDetailScreenState extends ConsumerState<TripDetailScreen> {
 
   void _enterEditMode(Trip trip) {
     _startSocController.text = NumberFormatUtils.formatPlain(trip.startSoc);
-    _endSocController.text =
-        trip.endSoc != null ? NumberFormatUtils.formatPlain(trip.endSoc!) : '';
+    _endSocController.text = trip.endSoc != null
+        ? NumberFormatUtils.formatPlain(trip.endSoc!)
+        : '';
     _startOdoController.text = NumberFormatUtils.formatPlain(trip.startOdoKm);
     _endOdoController.text = trip.endOdoKm != null
         ? NumberFormatUtils.formatPlain(trip.endOdoKm!)
@@ -431,9 +431,8 @@ class _TripDetailScreenState extends ConsumerState<TripDetailScreen> {
     final message = result.wasMarkedExported
         ? 'ส่งออกไฟล์ .zip ของทริปนี้เรียบร้อยแล้ว'
         : 'สร้างไฟล์ .zip แล้ว (ยกเลิกการแชร์)';
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message)),
-    );
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
   }
 
   @override
@@ -511,14 +510,14 @@ class _TripDetailScreenState extends ConsumerState<TripDetailScreen> {
     final deltaSocText = deltaSoc == null
         ? '—'
         : deltaSoc >= 0
-            ? '-${NumberFormatUtils.formatSoc(deltaSoc)}'
-            : '+${NumberFormatUtils.formatSoc(deltaSoc.abs())}';
+        ? '-${NumberFormatUtils.formatSoc(deltaSoc)}'
+        : '+${NumberFormatUtils.formatSoc(deltaSoc.abs())}';
 
     final calcText = trip.calcKwh100km != null
         ? '${NumberFormatUtils.formatCompact(trip.calcKwh100km!, maxDecimals: 2)} kWh/100km'
         : (trip.qualityFlags.contains('CHARGED_MID_TRIP')
-            ? 'NULL (ชาร์จกลางทริป)'
-            : '—');
+              ? 'NULL (ชาร์จกลางทริป)'
+              : '—');
     final dashText = trip.dashKwh100km != null
         ? '${NumberFormatUtils.formatCompact(trip.dashKwh100km!, maxDecimals: 2)} kWh/100km'
         : 'ไม่ได้กรอก';
@@ -533,7 +532,10 @@ class _TripDetailScreenState extends ConsumerState<TripDetailScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  _formatLocalDateTime(trip.startTimeUtc, trip.timezoneOffsetMin),
+                  _formatLocalDateTime(
+                    trip.startTimeUtc,
+                    trip.timezoneOffsetMin,
+                  ),
                   style: Theme.of(context).textTheme.titleLarge?.copyWith(
                     fontFeatures: const [FontFeature.tabularFigures()],
                   ),
@@ -555,10 +557,7 @@ class _TripDetailScreenState extends ConsumerState<TripDetailScreen> {
                       )
                     else ...[
                       for (final flag in trip.qualityFlags)
-                        StatusBadge(
-                          label: flag,
-                          tone: _qualityTone(flag),
-                        ),
+                        StatusBadge(label: flag, tone: _qualityTone(flag)),
                       if (trip.isExported)
                         StatusBadge(
                           label: trip.exportedAtUtc != null
@@ -625,15 +624,9 @@ class _TripDetailScreenState extends ConsumerState<TripDetailScreen> {
                   highlight: true,
                 ),
                 const Divider(height: 20),
-                _DetailRow(
-                  label: 'อัตราสิ้นเปลืองหน้าจอรถ',
-                  value: dashText,
-                ),
+                _DetailRow(label: 'อัตราสิ้นเปลืองหน้าจอรถ', value: dashText),
                 const Divider(height: 20),
-                _DetailRow(
-                  label: 'ระยะเวลาบันทึก',
-                  value: durationText,
-                ),
+                _DetailRow(label: 'ระยะเวลาบันทึก', value: durationText),
               ],
             ),
           ),
@@ -664,8 +657,8 @@ class _TripDetailScreenState extends ConsumerState<TripDetailScreen> {
                   label: 'จำนวนผู้โดยสาร',
                   value: trip.passengers != null
                       ? (trip.passengers! >= 5
-                          ? '5+ คน'
-                          : '${trip.passengers} คน')
+                            ? '5+ คน'
+                            : '${trip.passengers} คน')
                       : '—',
                 ),
                 const Divider(height: 20),
@@ -675,10 +668,7 @@ class _TripDetailScreenState extends ConsumerState<TripDetailScreen> {
                 ),
                 if (trip.notes != null && trip.notes!.trim().isNotEmpty) ...[
                   const Divider(height: 20),
-                  _DetailRow(
-                    label: 'หมายเหตุ',
-                    value: trip.notes!.trim(),
-                  ),
+                  _DetailRow(label: 'หมายเหตุ', value: trip.notes!.trim()),
                 ],
               ],
             ),
@@ -745,8 +735,9 @@ class _TripDetailScreenState extends ConsumerState<TripDetailScreen> {
                 const SizedBox(height: 12),
                 LayoutBuilder(
                   builder: (context, constraints) {
-                    final isCompact =
-                        AppBreakpoints.isCompact(constraints.maxWidth);
+                    final isCompact = AppBreakpoints.isCompact(
+                      constraints.maxWidth,
+                    );
                     final startThumb = _PhotoPreviewTile(
                       key: const ValueKey('detail_start_photo_tile'),
                       title: 'หน้าปัดเริ่มต้น',
@@ -828,7 +819,7 @@ class _TripDetailScreenState extends ConsumerState<TripDetailScreen> {
             Card(
               color: AppColors.warningSurface,
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(14),
+                borderRadius: BorderRadius.circular(AppColors.cardRadius),
                 side: const BorderSide(color: AppColors.warning),
               ),
               child: const Padding(
@@ -865,8 +856,9 @@ class _TripDetailScreenState extends ConsumerState<TripDetailScreen> {
                   const SizedBox(height: 12),
                   LayoutBuilder(
                     builder: (context, constraints) {
-                      final isCompact =
-                          AppBreakpoints.isCompact(constraints.maxWidth);
+                      final isCompact = AppBreakpoints.isCompact(
+                        constraints.maxWidth,
+                      );
                       final startSocField = TextFormField(
                         key: const ValueKey('edit_start_soc_field'),
                         controller: _startSocController,
@@ -948,8 +940,9 @@ class _TripDetailScreenState extends ConsumerState<TripDetailScreen> {
                   const SizedBox(height: 12),
                   LayoutBuilder(
                     builder: (context, constraints) {
-                      final isCompact =
-                          AppBreakpoints.isCompact(constraints.maxWidth);
+                      final isCompact = AppBreakpoints.isCompact(
+                        constraints.maxWidth,
+                      );
                       final startOdoField = TextFormField(
                         key: const ValueKey('edit_start_odo_field'),
                         controller: _startOdoController,
@@ -1001,7 +994,8 @@ class _TripDetailScreenState extends ConsumerState<TripDetailScreen> {
                           suffixText: 'กม.',
                         ),
                         validator: (value) {
-                          final startOdo = TripValidators.parseNumber(
+                          final startOdo =
+                              TripValidators.parseNumber(
                                 _startOdoController.text,
                               ) ??
                               data.trip.startOdoKm;
@@ -1072,7 +1066,7 @@ class _TripDetailScreenState extends ConsumerState<TripDetailScreen> {
             Card(
               color: AppColors.dangerSurface,
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(14),
+                borderRadius: BorderRadius.circular(AppColors.cardRadius),
                 side: const BorderSide(color: AppColors.danger),
               ),
               child: Padding(
@@ -1248,9 +1242,8 @@ class _TripDetailScreenState extends ConsumerState<TripDetailScreen> {
                         label: 'รถติดหนัก',
                         selected: _isHeavyTraffic,
                         expandWidth: false,
-                        onTap: () => setState(
-                          () => _isHeavyTraffic = !_isHeavyTraffic,
-                        ),
+                        onTap: () =>
+                            setState(() => _isHeavyTraffic = !_isHeavyTraffic),
                       ),
                       StableChipTile(
                         key: const ValueKey('edit_chip_env_HILLY'),
@@ -1319,8 +1312,8 @@ class _TripDetailScreenState extends ConsumerState<TripDetailScreen> {
             Card(
               color: AppColors.warningSurface,
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(14),
-                side: const BorderSide(color: AppColors.warning, width: 1.5),
+                borderRadius: BorderRadius.circular(AppColors.cardRadius),
+                side: const BorderSide(color: AppColors.warning, width: 1),
               ),
               child: Padding(
                 padding: const EdgeInsets.all(14),
@@ -1361,9 +1354,7 @@ class _TripDetailScreenState extends ConsumerState<TripDetailScreen> {
           ] else ...[
             FilledButton.icon(
               key: const ValueKey('edit_save_changes_button'),
-              style: FilledButton.styleFrom(
-                minimumSize: const Size(0, 56),
-              ),
+              style: FilledButton.styleFrom(minimumSize: const Size(0, 54)),
               onPressed: _isSaving
                   ? null
                   : () => _saveEdits(data, allowChargedMidTrip: false),
@@ -1600,7 +1591,7 @@ class _EditEvaluationPreviewCard extends StatelessWidget {
     return Card(
       color: isValid ? AppColors.primarySurface : AppColors.warningSurface,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(AppColors.cardRadius),
         side: BorderSide(
           color: isValid ? AppColors.primary : AppColors.warning,
         ),
@@ -1623,16 +1614,10 @@ class _EditEvaluationPreviewCard extends StatelessWidget {
                   ),
                 ),
                 if (evaluation.qualityFlags.isEmpty)
-                  const StatusBadge(
-                    label: 'VALID',
-                    tone: StatusTone.success,
-                  )
+                  const StatusBadge(label: 'VALID', tone: StatusTone.success)
                 else
                   for (final flag in evaluation.qualityFlags)
-                    StatusBadge(
-                      label: flag,
-                      tone: _qualityTone(flag),
-                    ),
+                    StatusBadge(label: flag, tone: _qualityTone(flag)),
               ],
             ),
             const SizedBox(height: 8),
@@ -1660,8 +1645,7 @@ StatusTone _qualityTone(String flag) {
     'ODO_GPS_MISMATCH' ||
     'LOW_GPS_POINTS' ||
     'SHORT_TRIP' ||
-    'GPS_GAP' =>
-      StatusTone.warning,
+    'GPS_GAP' => StatusTone.warning,
     _ => StatusTone.neutral,
   };
 }
@@ -1674,19 +1658,19 @@ String _formatLocalDateTime(String utcIso, int timezoneOffsetMin) {
 }
 
 String _driveModeLabel(String? mode) => switch (mode) {
-      'ECO' => 'Eco',
-      'NORMAL' => 'Normal',
-      'SPORT' => 'Sport',
-      _ => '—',
-    };
+  'ECO' => 'Eco',
+  'NORMAL' => 'Normal',
+  'SPORT' => 'Sport',
+  _ => '—',
+};
 
 String _acSettingLabel(String? ac) => switch (ac) {
-      'OFF' => 'ปิดแอร์',
-      'COLD' => 'เย็นจัด (<22°C)',
-      'NORMAL' => 'ปกติ (22–24°C)',
-      'ECO' => 'ประหยัด (25°C+)',
-      _ => '—',
-    };
+  'OFF' => 'ปิดแอร์',
+  'COLD' => 'เย็นจัด (<22°C)',
+  'NORMAL' => 'ปกติ (22–24°C)',
+  'ECO' => 'ประหยัด (25°C+)',
+  _ => '—',
+};
 
 String _environmentSummary(Trip trip) {
   final tags = <String>[
