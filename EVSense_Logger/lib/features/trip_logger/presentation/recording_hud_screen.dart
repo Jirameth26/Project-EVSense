@@ -110,10 +110,10 @@ class RecordingHudScreen extends ConsumerWidget {
             ],
             _GpsStatusHeader(state: state),
             if (trip != null) ...[
-              const SizedBox(height: 10),
+              const SizedBox(height: 12),
               Wrap(
                 spacing: 8,
-                runSpacing: 6,
+                runSpacing: 8,
                 children: [
                   StatusBadge(
                     label:
@@ -124,20 +124,20 @@ class RecordingHudScreen extends ConsumerWidget {
                   StatusBadge(
                     label:
                         'Start ${NumberFormatUtils.formatSoc(trip.startSoc)} • ${NumberFormatUtils.formatOdo(trip.startOdoKm)}',
-                    tone: StatusTone.info,
+                    tone: StatusTone.success,
                     icon: Icons.battery_charging_full_rounded,
                   ),
                 ],
               ),
             ],
-            const SizedBox(height: 10),
+            const SizedBox(height: 12),
             _PrimaryHeroMetricCard(
               distanceValue: state.gpsDistanceKm.toStringAsFixed(1),
               elapsedValue: formatDuration(state.elapsedSec),
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 12),
             _LiveTelemetryGrid(state: state),
-            const SizedBox(height: 14),
+            const SizedBox(height: 16),
             if (state.isRecording || isStopping) ...[
               HoldToConfirmButton(
                 key: const ValueKey('hud_hold_stop_button'),
@@ -151,7 +151,7 @@ class RecordingHudScreen extends ConsumerWidget {
                 enabled: !isStopping,
                 onConfirmed: () => _handleStopConfirmed(context, ref),
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 12),
               HoldToConfirmButton(
                 key: const ValueKey('hud_hold_abort_button'),
                 label: 'Abort Trip',
@@ -237,8 +237,8 @@ class _GpsStatusHeader extends StatelessWidget {
       ),
       child: Row(
         children: [
-          Icon(icon, color: color, size: 22),
-          const SizedBox(width: 10),
+          Icon(icon, color: color, size: 20),
+          const SizedBox(width: 8),
           Expanded(
             child: Text(
               label,
@@ -247,7 +247,7 @@ class _GpsStatusHeader extends StatelessWidget {
               style: TextStyle(
                 color: color,
                 fontSize: 15,
-                fontWeight: FontWeight.w700,
+                fontWeight: FontWeight.w600,
                 fontFeatures: const [FontFeature.tabularFigures()],
               ),
             ),
@@ -271,7 +271,7 @@ class _PrimaryHeroMetricCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Card(
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -423,10 +423,10 @@ class _LiveTelemetryGrid extends StatelessWidget {
         const SizedBox(height: 12),
         Container(
           key: const ValueKey('hud_status_bar'),
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
           decoration: BoxDecoration(
             color: AppColors.surface,
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(12),
             boxShadow: AppColors.cardShadow,
           ),
           child: Row(
@@ -483,14 +483,14 @@ class _SmallMetricCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Card(
       child: Padding(
-        padding: const EdgeInsets.all(14),
+        padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
               children: [
-                Icon(icon, size: 16, color: AppColors.textSecondary),
-                const SizedBox(width: 6),
+                Icon(icon, size: 18, color: AppColors.textSecondary),
+                const SizedBox(width: 8),
                 Expanded(
                   child: Text(
                     label,
@@ -567,7 +567,7 @@ class _StatusItem extends StatelessWidget {
             maxLines: 1,
             style: TextStyle(
               fontSize: 12.5,
-              fontWeight: FontWeight.w700,
+              fontWeight: FontWeight.w600,
               color: color,
               fontFeatures: const [FontFeature.tabularFigures()],
             ),

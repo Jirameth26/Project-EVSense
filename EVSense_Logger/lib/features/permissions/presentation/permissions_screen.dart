@@ -62,10 +62,10 @@ class _PermissionsScreenState extends ConsumerState<PermissionsScreen>
           if (state.statusMessage != null) ...[
             const SizedBox(height: 12),
             Card(
-              color: AppColors.secondarySurface,
+              color: AppColors.primarySurface,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(AppColors.cardRadius),
-                side: const BorderSide(color: AppColors.secondary),
+                side: const BorderSide(color: AppColors.primary),
               ),
               child: Padding(
                 padding: const EdgeInsets.all(14),
@@ -74,7 +74,7 @@ class _PermissionsScreenState extends ConsumerState<PermissionsScreen>
                   children: [
                     const Icon(
                       Icons.info_outline_rounded,
-                      color: AppColors.secondary,
+                      color: AppColors.primary,
                     ),
                     const SizedBox(width: 10),
                     Expanded(
@@ -315,13 +315,13 @@ class _PermissionStepCard extends StatelessWidget {
                   radius: 14,
                   backgroundColor: granted
                       ? AppColors.primary
-                      : AppColors.secondarySurface,
+                      : AppColors.primarySurface,
                   child: Text(
                     stepNumber,
                     style: TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w700,
-                      color: granted ? Colors.white : AppColors.secondary,
+                      color: granted ? Colors.white : AppColors.primary,
                       fontFeatures: const [FontFeature.tabularFigures()],
                     ),
                   ),
@@ -399,13 +399,13 @@ class _OemChip extends StatelessWidget {
       label: Text(label),
       selected: selected,
       onSelected: (_) => onSelected(),
-      selectedColor: AppColors.secondarySurface,
+      selectedColor: AppColors.primarySurface,
       side: BorderSide(
-        color: selected ? AppColors.secondary : AppColors.border,
+        color: selected ? AppColors.primary : AppColors.border,
         width: selected ? 1.5 : 1,
       ),
       labelStyle: TextStyle(
-        color: selected ? AppColors.secondary : AppColors.textPrimary,
+        color: selected ? AppColors.primary : AppColors.textPrimary,
         fontWeight: FontWeight.w600,
       ),
     );
@@ -465,7 +465,7 @@ class _OemBatteryGuideCard extends StatelessWidget {
               children: [
                 const Icon(
                   Icons.battery_saver_rounded,
-                  color: AppColors.secondary,
+                  color: AppColors.primary,
                 ),
                 const SizedBox(width: 8),
                 Expanded(
@@ -487,7 +487,7 @@ class _OemBatteryGuideCard extends StatelessWidget {
                       '${i + 1}. ',
                       style: const TextStyle(
                         fontWeight: FontWeight.w700,
-                        color: AppColors.secondary,
+                        color: AppColors.primary,
                         fontFeatures: [FontFeature.tabularFigures()],
                       ),
                     ),

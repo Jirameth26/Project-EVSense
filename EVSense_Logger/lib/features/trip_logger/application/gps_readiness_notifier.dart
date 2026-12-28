@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:geolocator/geolocator.dart';
+import 'package:evsense/core/sensors/gps_stall_watchdog.dart';
 import 'package:evsense/core/utils/geo_utils.dart';
 
 enum GpsReadinessStatus {
@@ -80,7 +81,15 @@ class GpsReadinessNotifier extends Notifier<GpsReadinessState> {
 
       final lastKnown = await Geolocator.getLastKnownPosition();
       if (lastKnown != null) {
-        _applyPosition(lastKnown);
+        final nowMs = DateTime.now().toUtc().millisecondsSinceEpoch;
+        final acceptable = GpsStallWatchdog.isAcceptableSeedPosition(
+          positionTimestamp: lastKnown.timestamp,
+          nowUtcMs: nowMs,
+          accuracyM: lastKnown.accuracy,
+        );
+        if (acceptable) {
+          _applyPosition(lastKnown);
+        }
       }
 
       _subscription = Geolocator.getPositionStream(

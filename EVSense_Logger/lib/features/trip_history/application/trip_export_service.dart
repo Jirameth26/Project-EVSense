@@ -406,6 +406,7 @@ class TripExportService {
     );
 
     final tempDir = await _tempDirProvider();
+    await _cleanupOldExportZips(tempDir);
     final stamp = DateFormat('yyyyMMdd_HHmmss').format(_nowProvider());
     final fileName = 'evsense_export_$stamp.zip';
     final zipFile = File(p.join(tempDir.path, fileName));
@@ -416,6 +417,23 @@ class TripExportService {
       includedPhotoCount: encoded.includedPhotoCount,
       exportedTrips: completedTrips,
     );
+  }
+
+  /// Best-effort cleanup of older temporary `evsense_export_*.zip` archives so
+  /// repeated exports do not accumulate indefinitely in the cache directory.
+  Future<void> _cleanupOldExportZips(Directory tempDir) async {
+    try {
+      await for (final entity in tempDir.list()) {
+        if (entity is File) {
+          final name = p.basename(entity.path);
+          if (name.startsWith('evsense_export_') && name.endsWith('.zip')) {
+            await entity.delete();
+          }
+        }
+      }
+    } catch (_) {
+      // Best-effort cleanup only; never block export.
+    }
   }
 
   /// Creates the export `.zip`, opens the Android Share Sheet, and marks the

@@ -563,7 +563,7 @@ class _TripDetailScreenState extends ConsumerState<TripDetailScreen> {
                           label: trip.exportedAtUtc != null
                               ? 'Exported • ${_formatLocalDateTime(trip.exportedAtUtc!, trip.timezoneOffsetMin)}'
                               : 'Exported',
-                          tone: StatusTone.info,
+                          tone: StatusTone.success,
                           icon: Icons.check_circle_outline_rounded,
                         )
                       else
@@ -783,8 +783,8 @@ class _TripDetailScreenState extends ConsumerState<TripDetailScreen> {
           FilledButton.icon(
             key: const ValueKey('detail_export_zip_button'),
             style: FilledButton.styleFrom(
-              backgroundColor: AppColors.secondary,
-              minimumSize: const Size(0, 54),
+              backgroundColor: AppColors.primaryButton,
+              minimumSize: const Size(0, 52),
             ),
             onPressed: () => _exportSingleTrip(trip),
             icon: const Icon(Icons.folder_zip_outlined),
@@ -879,7 +879,8 @@ class _TripDetailScreenState extends ConsumerState<TripDetailScreen> {
                           labelText: 'Start Battery (%)',
                           prefixIcon: Icon(
                             Icons.battery_charging_full_rounded,
-                            color: AppColors.primary,
+                            color: AppColors.textSecondary,
+                            size: 18,
                           ),
                           suffixText: '%',
                         ),
@@ -908,7 +909,8 @@ class _TripDetailScreenState extends ConsumerState<TripDetailScreen> {
                           labelText: 'End Battery (%)',
                           prefixIcon: Icon(
                             Icons.battery_std_rounded,
-                            color: AppColors.primary,
+                            color: AppColors.textSecondary,
+                            size: 18,
                           ),
                           suffixText: '%',
                         ),
@@ -963,7 +965,8 @@ class _TripDetailScreenState extends ConsumerState<TripDetailScreen> {
                           labelText: 'Start Odometer',
                           prefixIcon: Icon(
                             Icons.speed_rounded,
-                            color: AppColors.secondary,
+                            color: AppColors.textSecondary,
+                            size: 18,
                           ),
                           suffixText: 'km',
                         ),
@@ -989,7 +992,8 @@ class _TripDetailScreenState extends ConsumerState<TripDetailScreen> {
                           labelText: 'End Odometer',
                           prefixIcon: Icon(
                             Icons.speed_rounded,
-                            color: AppColors.secondary,
+                            color: AppColors.textSecondary,
+                            size: 18,
                           ),
                           suffixText: 'km',
                         ),
@@ -1047,7 +1051,8 @@ class _TripDetailScreenState extends ConsumerState<TripDetailScreen> {
                       hintText: 'Optional',
                       prefixIcon: Icon(
                         Icons.electric_bolt_rounded,
-                        color: AppColors.warning,
+                        color: AppColors.textSecondary,
+                        size: 18,
                       ),
                       suffixText: 'kWh/100km',
                     ),
@@ -1092,7 +1097,7 @@ class _TripDetailScreenState extends ConsumerState<TripDetailScreen> {
                     fit: BoxFit.scaleDown,
                     alignment: Alignment.centerLeft,
                     child: Text(
-                      'Driving Context (1-Tap Chips)',
+                      'Driving Context',
                       maxLines: 1,
                       style: Theme.of(context).textTheme.titleLarge,
                     ),
@@ -1122,9 +1127,9 @@ class _TripDetailScreenState extends ConsumerState<TripDetailScreen> {
                           key: const ValueKey('edit_chip_drive_NORMAL'),
                           label: 'Normal',
                           selected: _driveMode == 'NORMAL',
-                          selectedBg: AppColors.secondarySurface,
-                          selectedFg: AppColors.secondary,
-                          selectedBorder: AppColors.secondary,
+                          selectedBg: AppColors.primarySurface,
+                          selectedFg: AppColors.primaryButton,
+                          selectedBorder: AppColors.primaryButton,
                           onTap: () => setState(() => _driveMode = 'NORMAL'),
                         ),
                       ),
@@ -1354,7 +1359,7 @@ class _TripDetailScreenState extends ConsumerState<TripDetailScreen> {
           ] else ...[
             FilledButton.icon(
               key: const ValueKey('edit_save_changes_button'),
-              style: FilledButton.styleFrom(minimumSize: const Size(0, 54)),
+              style: FilledButton.styleFrom(minimumSize: const Size(0, 52)),
               onPressed: _isSaving
                   ? null
                   : () => _saveEdits(data, allowChargedMidTrip: false),

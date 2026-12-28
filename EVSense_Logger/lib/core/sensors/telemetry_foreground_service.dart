@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_foreground_task/flutter_foreground_task.dart';
 import 'package:evsense/core/sensors/telemetry_task_handler.dart';
 
@@ -94,7 +96,24 @@ abstract final class TelemetryForegroundService {
 
   static Future<ServiceRequestResult> stop() async {
     if (await FlutterForegroundTask.isRunningService) {
-      FlutterForegroundTask.sendDataToTask({'action': 'flush_now'});
+      final flushAck = Completer<void>();
+      void onAck(Object data) {
+        if (data is Map && data['type'] == 'flushed' && !flushAck.isCompleted) {
+          flushAck.complete();
+        }
+      }
+
+      FlutterForegroundTask.addTaskDataCallback(onAck);
+      try {
+        FlutterForegroundTask.sendDataToTask({'action': 'flush_now'});
+        await flushAck.future.timeout(
+          const Duration(milliseconds: 500),
+          onTimeout: () {},
+        );
+      } finally {
+        FlutterForegroundTask.removeTaskDataCallback(onAck);
+      }
+
       final result = await FlutterForegroundTask.stopService();
       await clearStoredContext();
       return result;

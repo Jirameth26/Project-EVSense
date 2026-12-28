@@ -702,7 +702,7 @@ void main() {
             ),
           );
           await tester.pumpAndSettle();
-          expect(find.text('Driving Context (1-Tap Chips)'), findsOneWidget);
+          expect(find.text('Driving Context'), findsOneWidget);
           expect(tester.takeException(), isNull);
         },
       );

@@ -16,6 +16,7 @@ import 'package:evsense/core/widgets/dashboard_photo_card.dart';
 import 'package:evsense/core/widgets/responsive_scaffold.dart';
 import 'package:evsense/core/widgets/status_badge.dart';
 import 'package:evsense/features/trip_logger/application/end_trip_preferences_service.dart';
+import 'package:evsense/features/trip_logger/application/trip_recorder_notifier.dart';
 import 'package:evsense/features/trip_logger/presentation/home_pre_trip_screen.dart';
 import 'package:evsense/features/trip_logger/presentation/recording_hud_screen.dart';
 
@@ -355,12 +356,47 @@ class _EndTripScreenState extends ConsumerState<EndTripScreen> {
     }
   }
 
+  Future<void> _confirmLeaveUnsaved() async {
+    if (_isSaving) return;
+    final shouldLeave = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Unsaved Trip'),
+        content: const Text(
+          'This trip has not been saved yet. If you leave now, you can still finish or abort it from Crash Recovery on Home.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Stay'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Leave'),
+          ),
+        ],
+      ),
+    );
+    if (shouldLeave != true || !mounted) return;
+    await ref
+        .read(tripRecorderProvider.notifier)
+        .checkActiveOrCrashedTrip(force: true);
+    if (!mounted) return;
+    context.go('/');
+  }
+
   @override
   Widget build(BuildContext context) {
     final contextAsync = ref.watch(endTripContextProvider(widget.tripId));
 
-    return ResponsiveScaffold(
-      appBar: AppBar(title: const Text('Finish Trip')),
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) return;
+        _confirmLeaveUnsaved();
+      },
+      child: ResponsiveScaffold(
+        appBar: AppBar(title: const Text('Finish Trip')),
       body: contextAsync.when(
         loading: () => const Padding(
           padding: EdgeInsets.symmetric(vertical: 48),
@@ -426,14 +462,6 @@ class _EndTripScreenState extends ConsumerState<EndTripScreen> {
                           'End-Trip Dashboard',
                           style: Theme.of(context).textTheme.titleLarge,
                         ),
-                        const SizedBox(height: 2),
-                        const Text(
-                          'Ground Truth',
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: AppColors.textSecondary,
-                          ),
-                        ),
                         const SizedBox(height: 12),
                         Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -464,17 +492,17 @@ class _EndTripScreenState extends ConsumerState<EndTripScreen> {
                                       'e.g. ${NumberFormatUtils.formatPlain(suggestedEndSoc)}',
                                   isDense: true,
                                   contentPadding: const EdgeInsets.symmetric(
-                                    horizontal: 10,
+                                    horizontal: 12,
                                     vertical: 12,
                                   ),
                                   prefixIcon: const Icon(
                                     Icons.battery_std_rounded,
-                                    color: AppColors.primary,
-                                    size: 19,
+                                    color: AppColors.textSecondary,
+                                    size: 18,
                                   ),
                                   prefixIconConstraints: const BoxConstraints(
-                                    minWidth: 34,
-                                    minHeight: 34,
+                                    minWidth: 36,
+                                    minHeight: 36,
                                   ),
                                   suffixText: '%',
                                 ),
@@ -485,7 +513,7 @@ class _EndTripScreenState extends ConsumerState<EndTripScreen> {
                                     ),
                               ),
                             ),
-                            const SizedBox(width: 10),
+                            const SizedBox(width: 12),
                             Expanded(
                               child: TextFormField(
                                 key: const ValueKey('end_trip_odo_field'),
@@ -513,17 +541,17 @@ class _EndTripScreenState extends ConsumerState<EndTripScreen> {
                                   ),
                                   isDense: true,
                                   contentPadding: const EdgeInsets.symmetric(
-                                    horizontal: 10,
+                                    horizontal: 12,
                                     vertical: 12,
                                   ),
                                   prefixIcon: const Icon(
                                     Icons.speed_rounded,
                                     color: AppColors.textSecondary,
-                                    size: 19,
+                                    size: 18,
                                   ),
                                   prefixIconConstraints: const BoxConstraints(
-                                    minWidth: 34,
-                                    minHeight: 34,
+                                    minWidth: 36,
+                                    minHeight: 36,
                                   ),
                                   suffixText: 'km',
                                 ),
@@ -560,7 +588,8 @@ class _EndTripScreenState extends ConsumerState<EndTripScreen> {
                             hintText: 'Optional',
                             prefixIcon: Icon(
                               Icons.electric_bolt_rounded,
-                              color: AppColors.warning,
+                              color: AppColors.textSecondary,
+                              size: 18,
                             ),
                             suffixText: 'kWh/100km',
                           ),
@@ -626,12 +655,12 @@ class _EndTripScreenState extends ConsumerState<EndTripScreen> {
                           fit: BoxFit.scaleDown,
                           alignment: Alignment.centerLeft,
                           child: Text(
-                            'Driving Context (1-Tap Chips)',
+                            'Driving Context',
                             maxLines: 1,
                             style: Theme.of(context).textTheme.titleLarge,
                           ),
                         ),
-                        const SizedBox(height: 14),
+                        const SizedBox(height: 12),
                         const _ChipSectionLabel('Drive Mode'),
                         const SizedBox(height: 8),
                         Row(
@@ -883,7 +912,7 @@ class _EndTripScreenState extends ConsumerState<EndTripScreen> {
                   FilledButton.icon(
                     key: const ValueKey('save_trip_button'),
                     style: FilledButton.styleFrom(
-                      minimumSize: const Size(0, 54),
+                      minimumSize: const Size(0, 52),
                     ),
                     onPressed: _isSaving
                         ? null
@@ -907,6 +936,7 @@ class _EndTripScreenState extends ConsumerState<EndTripScreen> {
             ),
           );
         },
+      ),
       ),
     );
   }
@@ -981,16 +1011,16 @@ class _LiveEvaluationCard extends StatelessWidget {
         : AppColors.primarySurface;
     final borderColor = hasWarning
         ? AppColors.warning
-        : const Color(0xFF34D399);
+        : AppColors.primary;
     final titleColor = hasWarning
         ? AppColors.textPrimary
-        : const Color(0xFF065F46);
+        : AppColors.primary;
     final primaryValueColor = hasWarning
         ? AppColors.textPrimary
-        : const Color(0xFF065F46);
+        : AppColors.textPrimary;
     final kwhValueColor = hasWarning
         ? AppColors.textPrimary
-        : AppColors.primaryButton;
+        : AppColors.primary;
 
     return Container(
       decoration: BoxDecoration(
@@ -1011,7 +1041,7 @@ class _LiveEvaluationCard extends StatelessWidget {
               Text(
                 'Trip Summary',
                 style: TextStyle(
-                  fontWeight: FontWeight.w700,
+                  fontWeight: FontWeight.w600,
                   color: titleColor,
                 ),
               ),
@@ -1165,13 +1195,13 @@ class _StableChipTile extends StatelessWidget {
           borderRadius: BorderRadius.circular(10),
           onTap: onTap,
           child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 46),
+            constraints: const BoxConstraints(minHeight: 48),
             child: Container(
               width: double.infinity,
               alignment: Alignment.center,
               padding: EdgeInsets.symmetric(
-                horizontal: compactHorizontalPadding ? 4 : 10,
-                vertical: 10,
+                horizontal: compactHorizontalPadding ? 4 : 12,
+                vertical: 8,
               ),
               child: FittedBox(
                 fit: BoxFit.scaleDown,

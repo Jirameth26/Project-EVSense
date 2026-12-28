@@ -37,16 +37,16 @@ class DashboardPhotoCard extends StatelessWidget {
       return CustomPaint(
         foregroundPainter: _DashedRRectPainter(
           color: hasPhoto ? AppColors.primary : const Color(0xFFCBD5E1),
-          radius: 14,
+          radius: 12,
         ),
         child: Material(
           color: hasPhoto ? AppColors.primarySurface : AppColors.background,
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(12),
           child: InkWell(
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(12),
             onTap: isCapturing ? null : onCapture,
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
               child: hasPhoto
                   ? Row(
                       children: [
@@ -139,7 +139,7 @@ class DashboardPhotoCard extends StatelessWidget {
                           'Capture',
                           style: TextStyle(
                             fontSize: 13,
-                            fontWeight: FontWeight.w700,
+                            fontWeight: FontWeight.w600,
                             color: AppColors.primaryButton,
                           ),
                         ),
@@ -154,13 +154,13 @@ class DashboardPhotoCard extends StatelessWidget {
     return CustomPaint(
       foregroundPainter: _DashedRRectPainter(
         color: hasPhoto ? AppColors.primary : const Color(0xFFCBD5E1),
-        radius: 16,
+        radius: 12,
       ),
       child: Container(
-        padding: const EdgeInsets.all(14),
+        padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
           color: hasPhoto ? AppColors.primarySurface : AppColors.background,
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(12),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -220,18 +220,18 @@ class DashboardPhotoCard extends StatelessWidget {
                 Container(
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    color: AppColors.secondarySurface,
+                    color: AppColors.primarySurface,
                     borderRadius: BorderRadius.circular(10),
                   ),
                   child: const Row(
                     children: [
-                      Icon(Icons.image_outlined, color: AppColors.secondary),
+                      Icon(Icons.image_outlined, color: AppColors.primary),
                       SizedBox(width: 8),
                       Expanded(
                         child: Text(
                           'Dashboard photo attached',
                           style: TextStyle(
-                            color: AppColors.secondary,
+                            color: AppColors.primary,
                             fontWeight: FontWeight.w600,
                           ),
                         ),

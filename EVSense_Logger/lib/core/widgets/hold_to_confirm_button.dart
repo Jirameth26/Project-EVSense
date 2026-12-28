@@ -124,9 +124,9 @@ class _HoldToConfirmButtonState extends State<HoldToConfirmButton>
         onTapUp: widget.enabled ? (_) => _cancelHold() : null,
         onTapCancel: widget.enabled ? _cancelHold : null,
         child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 54),
+          constraints: const BoxConstraints(minHeight: 52),
           child: ClipRRect(
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(12),
             child: AnimatedBuilder(
               animation: _controller,
               builder: (context, child) {
@@ -135,7 +135,7 @@ class _HoldToConfirmButtonState extends State<HoldToConfirmButton>
                   width: double.infinity,
                   decoration: BoxDecoration(
                     color: effectiveBg,
-                    borderRadius: BorderRadius.circular(16),
+                    borderRadius: BorderRadius.circular(12),
                     border: widget.outlined
                         ? Border.all(
                             color: widget.enabled
@@ -178,7 +178,7 @@ class _HoldToConfirmButtonState extends State<HoldToConfirmButton>
                                     style: TextStyle(
                                       color: effectiveFg,
                                       fontSize: 16,
-                                      fontWeight: FontWeight.w700,
+                                      fontWeight: FontWeight.w600,
                                     ),
                                   ),
                                 ),

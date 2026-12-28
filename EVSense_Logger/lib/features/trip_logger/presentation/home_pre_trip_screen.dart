@@ -77,6 +77,13 @@ class _HomePreTripScreenState extends ConsumerState<HomePreTripScreen>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       ref.read(permissionGuardProvider.notifier).refreshStatus();
+      final phase = ref.read(tripRecorderProvider).phase;
+      if (phase != TripRecorderPhase.starting &&
+          phase != TripRecorderPhase.stopping) {
+        ref
+            .read(tripRecorderProvider.notifier)
+            .checkActiveOrCrashedTrip(force: true);
+      }
       if (!ref.read(tripRecorderProvider).isRecording) {
         ref.read(gpsReadinessProvider.notifier).startMonitoring();
       }
@@ -359,10 +366,10 @@ class _HomePreTripScreenState extends ConsumerState<HomePreTripScreen>
             onTapDriver: _showDriverSelectorSheet,
             onTapVehicle: _showVehicleSelectorSheet,
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 12),
           Card(
             child: Padding(
-              padding: const EdgeInsets.all(14),
+              padding: const EdgeInsets.all(16),
               child: Form(
                 key: _formKey,
                 autovalidateMode: _hasAttemptedSubmit
@@ -380,7 +387,7 @@ class _HomePreTripScreenState extends ConsumerState<HomePreTripScreen>
                         style: Theme.of(context).textTheme.titleLarge,
                       ),
                     ),
-                    const SizedBox(height: 2),
+                    const SizedBox(height: 4),
                     Text(
                       'Enter dashboard battery & odometer',
                       maxLines: 1,
@@ -417,17 +424,17 @@ class _HomePreTripScreenState extends ConsumerState<HomePreTripScreen>
                               hintText: 'e.g. 85',
                               isDense: true,
                               contentPadding: EdgeInsets.symmetric(
-                                horizontal: 10,
+                                horizontal: 12,
                                 vertical: 12,
                               ),
                               prefixIcon: Icon(
                                 Icons.battery_charging_full_rounded,
-                                color: AppColors.primary,
-                                size: 19,
+                                color: AppColors.textSecondary,
+                                size: 18,
                               ),
                               prefixIconConstraints: BoxConstraints(
-                                minWidth: 34,
-                                minHeight: 34,
+                                minWidth: 36,
+                                minHeight: 36,
                               ),
                               suffixText: '%',
                             ),
@@ -437,7 +444,7 @@ class _HomePreTripScreenState extends ConsumerState<HomePreTripScreen>
                             ),
                           ),
                         ),
-                        const SizedBox(width: 10),
+                        const SizedBox(width: 12),
                         Expanded(
                           child: TextFormField(
                             key: const ValueKey('pre_trip_odo_field'),
@@ -464,17 +471,17 @@ class _HomePreTripScreenState extends ConsumerState<HomePreTripScreen>
                                   : '12272',
                               isDense: true,
                               contentPadding: const EdgeInsets.symmetric(
-                                horizontal: 10,
+                                horizontal: 12,
                                 vertical: 12,
                               ),
                               prefixIcon: const Icon(
                                 Icons.speed_rounded,
                                 color: AppColors.textSecondary,
-                                size: 19,
+                                size: 18,
                               ),
                               prefixIconConstraints: const BoxConstraints(
-                                minWidth: 34,
-                                minHeight: 34,
+                                minWidth: 36,
+                                minHeight: 36,
                               ),
                               suffixText: 'km',
                             ),
@@ -484,14 +491,46 @@ class _HomePreTripScreenState extends ConsumerState<HomePreTripScreen>
                       ],
                     ),
                     if (latestOdo != null) ...[
-                      const SizedBox(height: 6),
-                      Text(
-                        'Last trip odometer: ${NumberFormatUtils.formatOdo(latestOdo)}',
-                        key: const ValueKey('latest_odo_hint_text'),
-                        style: const TextStyle(
-                          fontSize: 12,
-                          color: AppColors.textSecondary,
-                          fontFeatures: [FontFeature.tabularFigures()],
+                      const SizedBox(height: 8),
+                      InkWell(
+                        key: const ValueKey('fill_latest_odo_button'),
+                        borderRadius: BorderRadius.circular(8),
+                        onTap: isBusy
+                            ? null
+                            : () {
+                                _odoController.text =
+                                    NumberFormatUtils.formatPlain(latestOdo);
+                              },
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 4),
+                          child: Row(
+                            children: [
+                              Flexible(
+                                child: Text(
+                                  'Last trip odometer: ${NumberFormatUtils.formatOdo(latestOdo)}',
+                                  key: const ValueKey('latest_odo_hint_text'),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    color: AppColors.textSecondary,
+                                    fontFeatures: [
+                                      FontFeature.tabularFigures(),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              const Text(
+                                'Tap to fill',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                  color: AppColors.primaryButton,
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                     ],
@@ -504,11 +543,11 @@ class _HomePreTripScreenState extends ConsumerState<HomePreTripScreen>
                       onCapture: _captureStartPhoto,
                       onRemove: _removeStartPhoto,
                     ),
-                    const SizedBox(height: 14),
+                    const SizedBox(height: 16),
                     FilledButton.icon(
                       key: const ValueKey('start_trip_button'),
                       style: FilledButton.styleFrom(
-                        minimumSize: const Size(0, 54),
+                        minimumSize: const Size(0, 52),
                       ),
                       onPressed: isBusy ? null : _startTrip,
                       icon: recorderState.phase == TripRecorderPhase.starting
@@ -584,7 +623,7 @@ class _PreTripHeader extends ConsumerWidget {
       children: [
         Expanded(
           child: Text(
-            'Offline-first EV logger${version.isEmpty ? '' : ' • $version'}',
+            version,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: const TextStyle(
@@ -683,7 +722,7 @@ class _ProfileSelectorRow extends StatelessWidget {
           avatar: const Icon(
             Icons.person_outline_rounded,
             size: 18,
-            color: AppColors.secondary,
+            color: AppColors.primaryButton,
           ),
           label: Row(
             mainAxisSize: MainAxisSize.min,
@@ -693,7 +732,7 @@ class _ProfileSelectorRow extends StatelessWidget {
               const Icon(
                 Icons.edit_outlined,
                 size: 15,
-                color: AppColors.secondary,
+                color: AppColors.primaryButton,
               ),
             ],
           ),
@@ -1129,7 +1168,7 @@ class _DriverSelectorSheetState extends ConsumerState<_DriverSelectorSheet> {
                   onPressed: () => widget.onRenameDriver(driver),
                   icon: const Icon(
                     Icons.edit_outlined,
-                    color: AppColors.secondary,
+                    color: AppColors.primaryButton,
                   ),
                 ),
                 onTap: () async {

@@ -540,7 +540,13 @@ class TelemetryTaskHandler extends TaskHandler {
   @override
   void onReceiveData(Object data) {
     if (data is Map && data['action'] == 'flush_now') {
-      unawaited(_safeFlush());
+      unawaited(
+        _safeFlush().whenComplete(() {
+          FlutterForegroundTask.sendDataToMain(<String, Object?>{
+            'type': 'flushed',
+          });
+        }),
+      );
     }
   }
 

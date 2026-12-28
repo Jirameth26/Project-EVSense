@@ -211,7 +211,7 @@ class _ExportOptionsSheetState extends ConsumerState<ExportOptionsSheet> {
                 key: const ValueKey('export_confirm_button'),
                 style: FilledButton.styleFrom(
                   backgroundColor: AppColors.primaryButton,
-                  minimumSize: const Size(0, 54),
+                  minimumSize: const Size(0, 52),
                 ),
                 onPressed: _isExporting ? null : _startExport,
                 icon: _isExporting

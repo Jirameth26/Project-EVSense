@@ -16,7 +16,7 @@ import 'package:evsense/features/trip_history/presentation/export_options_sheet.
 class HistoryScreen extends ConsumerStatefulWidget {
   const HistoryScreen({super.key});
 
-  static const int targetValidTrips = 100;
+  static const int targetValidTrips = 60;
 
   @override
   ConsumerState<HistoryScreen> createState() => _HistoryScreenState();
@@ -182,6 +182,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
               validCount: state.validTripCount,
               totalCompleted: state.completedTripCount,
               unexportedCount: unexportedCount,
+              lastExportedLabel: _latestExportLabel(state.allTrips),
             ),
             if (!state.isSelectionMode && unexportedCount > 0) ...[
               const SizedBox(height: 12),
@@ -189,7 +190,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                 key: const ValueKey('quick_export_unexported_button'),
                 style: FilledButton.styleFrom(
                   backgroundColor: AppColors.primaryButton,
-                  minimumSize: const Size(0, 54),
+                  minimumSize: const Size(0, 52),
                 ),
                 onPressed: () => _exportTrips(state.unexportedTrips),
                 icon: const Icon(Icons.ios_share_rounded),
@@ -316,11 +317,13 @@ class _ProgressSummaryCard extends StatelessWidget {
     required this.validCount,
     required this.totalCompleted,
     required this.unexportedCount,
+    this.lastExportedLabel,
   });
 
   final int validCount;
   final int totalCompleted;
   final int unexportedCount;
+  final String? lastExportedLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -331,20 +334,20 @@ class _ProgressSummaryCard extends StatelessWidget {
 
     return Card(
       child: Padding(
-        padding: const EdgeInsets.all(14),
+        padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Wrap(
               spacing: 8,
-              runSpacing: 6,
+              runSpacing: 8,
               alignment: WrapAlignment.spaceBetween,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 Text(
                   'Collected $validCount / ${HistoryScreen.targetValidTrips} trips (VALID)',
                   style: const TextStyle(
-                    fontWeight: FontWeight.w700,
+                    fontWeight: FontWeight.w600,
                     fontSize: 14.5,
                     color: AppColors.textPrimary,
                     fontFeatures: [FontFeature.tabularFigures()],
@@ -360,11 +363,11 @@ class _ProgressSummaryCard extends StatelessWidget {
                 ),
               ],
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 12),
             ClipRRect(
               borderRadius: BorderRadius.circular(999),
               child: SizedBox(
-                height: 10,
+                height: 8,
                 child: Stack(
                   children: [
                     const Positioned.fill(
@@ -372,22 +375,17 @@ class _ProgressSummaryCard extends StatelessWidget {
                     ),
                     FractionallySizedBox(
                       widthFactor: progress,
-                      child: const DecoratedBox(
-                        decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            colors: [Color(0xFF34D399), AppColors.primary],
-                          ),
-                        ),
-                        child: SizedBox.expand(),
-                      ),
+                      child: const ColoredBox(color: AppColors.primary),
                     ),
                   ],
                 ),
               ),
             ),
-            const SizedBox(height: 6),
+            const SizedBox(height: 8),
             Text(
-              '$totalCompleted completed trips total',
+              lastExportedLabel != null
+                  ? '$totalCompleted completed • Last backup: $lastExportedLabel'
+                  : '$totalCompleted completed • No backups yet',
               style: const TextStyle(
                 fontSize: 12.5,
                 color: AppColors.textSecondary,
@@ -449,11 +447,11 @@ class _TripHistoryCard extends StatelessWidget {
 
     return Card(
       clipBehavior: Clip.antiAlias,
-      color: isSelected ? AppColors.secondarySurface : AppColors.surface,
+      color: isSelected ? AppColors.primarySurface : AppColors.surface,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(AppColors.cardRadius),
         side: isSelected
-            ? const BorderSide(color: AppColors.secondary, width: 1.6)
+            ? const BorderSide(color: AppColors.primary, width: 1.6)
             : BorderSide.none,
       ),
       child: Stack(
@@ -487,7 +485,7 @@ class _TripHistoryCard extends StatelessWidget {
                             key: ValueKey('trip_checkbox_${trip.tripId}'),
                             value: isSelected,
                             onChanged: (_) => onTap(),
-                            activeColor: AppColors.secondary,
+                            activeColor: AppColors.primary,
                             visualDensity: VisualDensity.compact,
                           ),
                           const SizedBox(width: 4),
@@ -530,7 +528,7 @@ class _TripHistoryCard extends StatelessWidget {
                                     const Icon(
                                       Icons.photo_camera_outlined,
                                       size: 15,
-                                      color: AppColors.secondary,
+                                      color: AppColors.textSecondary,
                                     ),
                                   ],
                                 ],
@@ -647,7 +645,7 @@ class _TripHistoryCard extends StatelessWidget {
                           if (trip.isExported)
                             const StatusBadge(
                               label: 'Exported',
-                              tone: StatusTone.info,
+                              tone: StatusTone.success,
                               icon: Icons.check_circle_outline_rounded,
                             )
                           else
@@ -802,6 +800,24 @@ StatusTone _qualityTone(String flag) {
     'GPS_GAP' => StatusTone.warning,
     _ => StatusTone.neutral,
   };
+}
+
+String? _latestExportLabel(List<Trip> trips) {
+  DateTime? latestUtc;
+  int latestOffsetMin = 420;
+  for (final trip in trips) {
+    final raw = trip.exportedAtUtc;
+    if (raw == null || raw.isEmpty) continue;
+    final parsed = DateTime.tryParse(raw)?.toUtc();
+    if (parsed == null) continue;
+    if (latestUtc == null || parsed.isAfter(latestUtc)) {
+      latestUtc = parsed;
+      latestOffsetMin = trip.timezoneOffsetMin;
+    }
+  }
+  if (latestUtc == null) return null;
+  final local = latestUtc.add(Duration(minutes: latestOffsetMin));
+  return DateFormat('dd/MM/yyyy • HH:mm').format(local);
 }
 
 String _formatLocalDateTime(Trip trip) {

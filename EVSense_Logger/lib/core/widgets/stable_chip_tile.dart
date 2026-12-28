@@ -16,7 +16,7 @@ class StableChipTile extends StatelessWidget {
     this.selectedBorder = AppColors.primaryButton,
     this.expandWidth = true,
     this.compactHorizontalPadding = false,
-    this.minHeight = 46,
+    this.minHeight = 48,
     this.fontSize = 13.5,
   });
 

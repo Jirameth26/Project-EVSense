@@ -176,8 +176,8 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Target 100 VALID trips (only t1 is VALID; t2 is ODO_GPS_MISMATCH; t_abort is ABORTED)
-      expect(find.text('Collected 1 / 100 trips (VALID)'), findsOneWidget);
+      // Target 60 VALID trips (only t1 is VALID; t2 is ODO_GPS_MISMATCH; t_abort is ABORTED)
+      expect(find.text('Collected 1 / 60 trips (VALID)'), findsOneWidget);
 
       // Quick export 1A button shows 1 unexported completed trip
       expect(find.byKey(const ValueKey('quick_export_unexported_button')), findsOneWidget);

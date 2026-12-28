@@ -47,7 +47,7 @@ class StatusBadge extends StatelessWidget {
     };
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
         color: bg,
         borderRadius: BorderRadius.circular(999),
@@ -58,7 +58,7 @@ class StatusBadge extends StatelessWidget {
         children: [
           if (icon != null) ...[
             Icon(icon, size: 15, color: fg),
-            const SizedBox(width: 5),
+            const SizedBox(width: 4),
           ],
           Flexible(
             child: Text(
@@ -66,7 +66,7 @@ class StatusBadge extends StatelessWidget {
               style: TextStyle(
                 color: fg,
                 fontSize: 12.5,
-                fontWeight: FontWeight.w700,
+                fontWeight: FontWeight.w600,
                 fontFeatures: const [FontFeature.tabularFigures()],
               ),
             ),

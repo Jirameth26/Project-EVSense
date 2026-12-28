@@ -9,10 +9,10 @@ abstract final class AppColors {
   static const Color textPrimary = Color(0xFF0F172A); // Deep Slate
   static const Color textSecondary = Color(0xFF64748B); // Muted Slate 500
 
-  static const Color primary = Color(0xFF10B981); // Emerald 500
-  /// Primary CTA button background (Emerald 600).
+  static const Color primary = Color(0xFF059669); // Deep Emerald (unified accent)
+  /// Primary CTA button background (Deep Emerald).
   static const Color primaryButton = Color(0xFF059669);
-  static const Color primaryDark = Color(0xFF047857); // Emerald 700 (text)
+  static const Color primaryDark = Color(0xFF059669); // Deep Emerald (text)
   static const Color secondary = Color(0xFF0284C7); // Sky 600 (info)
   static const Color warning = Color(0xFFF59E0B); // Amber 500
   static const Color warningDark = Color(0xFFB45309); // Amber 700 (text)
